@@ -1,9 +1,13 @@
 // Sentry drones: patrol the corridors, notice you by sight or gunfire, hunt along the maze graph, fire slow bolts.
+// About one sentry in ten is a Roller instead: it rolls along the floor, winds up when it sees you, then rams in a
+// straight line until it hits a wall. It sits low enough to jump over. A Roller counts as a sentry for kills and
+// points, so the referee and the contracts don't change.
 // Spawns are seeded from the daily seed, so everyone faces the same placement on the same day.
 import * as THREE from 'three';
 import { DotNetRandom } from './rng.js';
 import { cellCenter } from './world.js';
 import { buildDrone } from './dronemodel.js';
+import { buildRoller } from './rollermodel.js';
 
 import { CFG } from './config.js';
 const HOVER = 2.3, RADIUS = 0.6;
@@ -11,6 +15,11 @@ const SPEED_PATROL = 2.4, SPEED_HUNT = 4.6;
 const SIGHT = 42, FOV_COS = Math.cos((75 * Math.PI) / 180), REACT = 0.5;
 const BOLT_SPEED = 26, RANGE = 30;
 const REST_Y = 0.4; // wreck height: the lower shell (0.37 below centre) just touches the floor
+// the Roller
+const ROLL_PATROL = 2.2, ROLL_HUNT = 4.2, RAM_SPEED = 12, WIND = 0.8, RAM_MAX = 32, ROLL_SIGHT = 30;
+const ROLL_R = 0.36, CLEAR = 0.6; // feet above CLEAR clear it (a jump peaks at 1.1 m)
+/** How many of the day's sentries are Rollers: a tenth, at least one once there are five. */
+export const rollerCount = (n) => (n >= 5 ? Math.max(1, Math.round(n * 0.1)) : 0);
 
 const shared = {
   bolt: new THREE.SphereGeometry(0.11, 12, 8),
@@ -34,12 +43,15 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
       if (x === maze.goal.x && z === maze.goal.z) continue;
       if (world.path({ x: 0, z: 0 }, { x, z }).length >= 5) cand.push({ x, z });
     }
+    const firstRoller = count - rollerCount(count);
     for (let i = 0; i < count && cand.length; i++) {
       const c = cand.splice(rng.next(cand.length), 1)[0];
-      const model = buildDrone(), group = model.group;
-      const p = cellCenter(c.x, c.z); p.y = HOVER;
+      const roller = i >= firstRoller;
+      const model = roller ? buildRoller() : buildDrone(), group = model.group;
+      const p = cellCenter(c.x, c.z); p.y = roller ? 0 : HOVER;
       group.position.copy(p); scene.add(group);
       drones.push({
+        kind: roller ? 'roller' : 'drone', wind: 0, stun: 0, ramDir: new THREE.Vector3(), ramLeft: 0, hitDone: false,
         group, model, pos: p, vel: new THREE.Vector3(), yaw: rng.next(4) * Math.PI / 2, hp: CFG.sentryHealth, dead: false,
         state: 'patrol', route: [], wait: rng.sample() * 2, repath: 0, seeT: 0, lostT: 0, lastSeen: new THREE.Vector3(),
         cooldown: 1 + rng.sample(), charge: 0, flash: 0, phase: rng.sample() * 6, fall: 0, rng, strafe: rng.sample() < 0.5 ? -1 : 1,
@@ -52,7 +64,7 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
   function alert(d, where) {
     if (d.dead) return;
     d.lastSeen.copy(where);
-    if (d.state !== 'hunt') { d.state = 'hunt'; d.repath = 0; }
+    if (d.state === 'patrol') { d.state = 'hunt'; d.repath = 0; }
     d.lostT = 0;
   }
 
@@ -61,6 +73,7 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
   };
 
   /** Hitscan vs drones: nearest { t, drone, crit, point } within maxT. */
+  const tmpC = new THREE.Vector3();
   api.raycast = (o, dir, maxT) => {
     let best = null;
     const sph = (c, r) => {
@@ -73,6 +86,11 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
     const eyeW = new THREE.Vector3();
     for (const d of drones) {
       if (d.dead) continue;
+      if (d.kind === 'roller') {
+        const t = sph(tmpC.set(d.pos.x, ROLL_R, d.pos.z), ROLL_R + 0.04);
+        if (t < maxT && (!best || t < best.t)) best = { t, drone: d, crit: false, point: o.clone().addScaledVector(dir, t) };
+        continue;
+      }
       const tb = sph(d.pos, RADIUS);
       eyeW.copy(d.model.eyeLocal).applyEuler(d.group.rotation).add(d.pos);
       const te = sph(eyeW, d.model.eyeRadius);
@@ -89,7 +107,7 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
     if (d.hp > 0) return false;
     d.dead = true; api.kills++;
     d.model.kill();
-    effects.burst(d.pos, 0xffa040, 70, 9);
+    effects.burst(d.kind === 'roller' ? d.pos.clone().setY(ROLL_R) : d.pos, 0xffa040, 70, 9);
     audio.kill(d.pos);
     d.vel.set((d.rng.sample() - 0.5) * 3, 2.5, (d.rng.sample() - 0.5) * 3);
     api.onKill && api.onKill(d);
@@ -111,8 +129,95 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
   }
 
   const tmp = new THREE.Vector3();
+
+  // A Roller: patrols like a drone but on the floor; on sight it stops and revs (WIND s), then rams in a straight line.
+  function updateRoller(d, dt, player, eye, active) {
+    const g = d.group;
+    if (d.dead) { g.position.copy(d.pos); return; } // the split wreck stays where it stopped
+    d.phase += dt; d.flash = Math.max(0, d.flash - dt); d.cooldown -= dt;
+    const lure = api.lure, myEye = new THREE.Vector3(d.pos.x, 0.5, d.pos.z);
+    const lureSeen = active && lure && myEye.distanceTo(lure.eye) < ROLL_SIGHT && world.los(myEye, lure.eye);
+    const tPos = lureSeen ? lure.pos : player.pos;
+    const flat = new THREE.Vector3(tPos.x - d.pos.x, 0, tPos.z - d.pos.z), dist = flat.length(); flat.normalize();
+    const fwd = new THREE.Vector3(-Math.sin(d.yaw), 0, -Math.cos(d.yaw));
+    const sees = lureSeen || (active && dist < ROLL_SIGHT && world.los(myEye, eye) && (d.state !== 'patrol' || fwd.dot(flat) > FOV_COS || dist < 6));
+    if (sees) { if (d.state === 'patrol') audio.alert(d.pos); alert(d, tPos); d.seeT += dt; } else d.seeT = 0;
+
+    let roll = 0, faceYaw = null;
+    if (d.state === 'wind') { // rev in place, turning to track the target; lock on just before letting go
+      d.wind -= dt; roll = 18 * dt; d.vel.set(0, 0, 0);
+      if (d.wind > 0.15) d.ramDir.copy(flat);
+      faceYaw = Math.atan2(-d.ramDir.x, -d.ramDir.z);
+      if (d.wind <= 0) { d.state = 'ram'; d.ramLeft = RAM_MAX; d.hitDone = false; }
+    } else if (d.state === 'ram') {
+      const want = RAM_SPEED * dt, before = d.pos.clone();
+      d.pos.addScaledVector(d.ramDir, want); world.collide(d.pos, ROLL_R + 0.05);
+      const moved = Math.hypot(d.pos.x - before.x, d.pos.z - before.z);
+      roll = moved; d.ramLeft -= moved; faceYaw = Math.atan2(-d.ramDir.x, -d.ramDir.z);
+      // you: knocked flying, unless your feet are above it
+      if (!d.hitDone && active && Math.hypot(player.pos.x - d.pos.x, player.pos.z - d.pos.z) < ROLL_R + 0.45 && player.pos.y < CLEAR) {
+        d.hitDone = true;
+        api.onPlayerHit && api.onPlayerHit(CFG.sentryDamage * 2, d.pos.clone());
+        player.vel.x += d.ramDir.x * 9; player.vel.z += d.ramDir.z * 9; player.vel.y = 5; player.grounded = false;
+        audio.thud(d.pos);
+      }
+      if (moved < want * 0.5) { // hit a wall: sparks, a thud, and it sits dazed for a moment
+        d.state = 'stun'; d.stun = 1.1; d.cooldown = 1.4;
+        effects.sparks(d.pos.clone().addScaledVector(d.ramDir, ROLL_R).setY(ROLL_R), d.ramDir.clone().negate(), 24, 0xffa040, 5);
+        audio.thud(d.pos);
+      } else if (d.ramLeft <= 0) { d.state = 'hunt'; d.cooldown = 1.2; }
+    } else if (d.state === 'stun') {
+      d.stun -= dt; if (d.stun <= 0) { d.state = 'hunt'; d.repath = 0; }
+    } else {
+      let goal = null, speed = ROLL_PATROL;
+      if (d.state === 'hunt') {
+        speed = ROLL_HUNT;
+        if (sees && d.cooldown <= 0 && d.seeT > REACT) { d.state = 'wind'; d.wind = WIND; d.ramDir.copy(flat); audio.rev(d.pos); }
+        else {
+          if (!sees) d.lostT += dt; else d.lostT = 0;
+          d.repath -= dt; if (d.repath <= 0) { routeTo(d, sees ? tPos : d.lastSeen); d.repath = 0.8; }
+          goal = d.route[0];
+          if (!sees && ((!goal && d.pos.distanceTo(d.lastSeen) < 2.5) || d.lostT > 9)) { d.state = 'patrol'; d.route = []; d.wait = 1.5; }
+        }
+      } else if (!d.route.length) {
+        d.wait -= dt;
+        if (d.wait <= 0) {
+          const here = world.cellOf(d.pos);
+          const tx = Math.max(0, Math.min(maze.width - 1, here.x + d.rng.next(7) - 3)), tz = Math.max(0, Math.min(maze.depth - 1, here.z + d.rng.next(7) - 3));
+          routeTo(d, cellCenter(tx, tz)); d.wait = 1 + d.rng.sample() * 2.5;
+        }
+      } else goal = d.route[0];
+      const want = new THREE.Vector3();
+      if (goal) {
+        want.copy(goal).sub(d.pos).setY(0);
+        const L = want.length();
+        if (L < 0.5 && d.route[0] === goal) d.route.shift();
+        if (L > 0.01) want.multiplyScalar(Math.min(speed, L * 3) / L);
+      }
+      d.vel.lerp(want, 1 - Math.exp(-5 * dt));
+      const before = d.pos.clone();
+      d.pos.x += d.vel.x * dt; d.pos.z += d.vel.z * dt; world.collide(d.pos, ROLL_R + 0.1);
+      roll = Math.hypot(d.pos.x - before.x, d.pos.z - before.z);
+      if (d.vel.lengthSq() > 0.05) faceYaw = Math.atan2(-d.vel.x, -d.vel.z);
+    }
+    d.pos.y = 0;
+    // it's solid: you can't walk through it, only jump over it
+    if (active && player.pos.y < CLEAR) {
+      const dx = player.pos.x - d.pos.x, dz = player.pos.z - d.pos.z, dd = Math.hypot(dx, dz), min = ROLL_R + 0.4;
+      if (dd < min && dd > 0.001) { player.pos.x = d.pos.x + (dx / dd) * min; player.pos.z = d.pos.z + (dz / dd) * min; world.collide(player.pos, 0.4); }
+    }
+    if (faceYaw != null) {
+      const dy = ((faceYaw - d.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      d.yaw += dy * (1 - Math.exp(-(d.state === 'wind' ? 10 : 6) * dt));
+    }
+    g.position.copy(d.pos);
+    g.rotation.set(0, d.yaw, d.state === 'stun' ? Math.sin(d.phase * 30) * 0.06 : 0);
+    d.model.animate(dt, { mode: d.state === 'patrol' ? 'patrol' : d.state === 'ram' ? 'ram' : 'hunt', wind: d.state === 'wind' ? d.wind : 0, roll, flash: d.flash });
+  }
+
   api.update = (dt, player, eye, active) => {
     for (const d of drones) {
+      if (d.kind === 'roller') { updateRoller(d, dt, player, eye, active); continue; }
       const g = d.group;
       if (d.dead) { // wreck falls and stays
         if (!d.landed) {
@@ -186,7 +291,7 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
         if (L > 0.01) want.multiplyScalar(Math.min(speed, L * 3) / L);
       }
       for (const o of drones) { // separation
-        if (o === d || o.dead) continue;
+        if (o === d || o.dead || o.kind === 'roller') continue;
         const dx = d.pos.x - o.pos.x, dz = d.pos.z - o.pos.z, dd = Math.hypot(dx, dz);
         if (dd < 2 && dd > 0.001) { want.x += (dx / dd) * (2 - dd) * 2; want.z += (dz / dd) * (2 - dd) * 2; }
       }

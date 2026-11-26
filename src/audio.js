@@ -84,6 +84,19 @@ export function createAudio() {
     noise(d, { dur: 0.15, type: 'bandpass', f: 1500, f2: 400, gain: 0.5 });
   };
   a.charge = (p) => { if (!ok()) return; tone(out(p, 0.5, 45), { dur: 0.45, type: 'sine', f: 300, f2: 1400, gain: 0.3 }); };
+  // the Roller: a low motor rev while it winds up, a heavy thud when it hits a wall or you
+  a.rev = (p) => {
+    if (!ok()) return;
+    const d = out(p, 0.7, 50);
+    tone(d, { dur: 0.8, type: 'sawtooth', f: 60, f2: 240, gain: 0.22 });
+    noise(d, { dur: 0.8, type: 'bandpass', f: 200, f2: 900, q: 2, gain: 0.3 });
+  };
+  a.thud = (p) => {
+    if (!ok()) return;
+    const d = out(p, 0.9, 50);
+    tone(d, { dur: 0.3, type: 'sine', f: 90, f2: 35, gain: 0.9 });
+    noise(d, { dur: 0.25, type: 'lowpass', f: 600, f2: 120, gain: 0.7 });
+  };
   a.alert = (p) => {
     if (!ok()) return;
     const d = out(p, 0.6, 45);

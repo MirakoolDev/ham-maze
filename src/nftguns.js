@@ -5,7 +5,9 @@
 // gun's own piece: Marker's paint canister, Frost's ice crystals, Pulse's emitter ring and dial,
 // Blinker's ember capsule, Snare's coils and prongs. Colours are the drawings' three-stop gradients.
 // Units: metres. Barrel along -z, up +y, like the K-7 (src/gunmodel.js).
-//  - the rifles (Blinker; Freeze still uses the old Frost dart rifle body until its device model is built) keep the K-7's measurements where hands and shoulder go: its grip,
+//  - Freeze is not a gun: a hand-held frost beacon (a rounded column with a glass chamber on top, a crystal
+//    glowing inside), held in one hand like a pistol's grip;
+//  - the rifles (Blinker) keep the K-7's measurements where hands and shoulder go: its grip,
 //    the stock butt about 38 cm behind it, the support hand on a handguard the K-7's size and place;
 //  - the pistols (Marker, Pulse, Snare) are handgun size: a 2.6 cm grip her fingers wrap, a body about
 //    4.2 cm wide, no stock nub (it would sit on her wrist).
@@ -19,8 +21,8 @@ import { flashTexture } from './gunmodel.js';
 export const NFT_GUNS = {
   marker: { name: 'Marker', kind: 'pistol', body: ['#fff6f8', '#f7c3d3', '#cf8aa3'], metal: ['#fdf3f6', '#ead6e2', '#b89cb3'], grip: ['#fff0f5', '#f3a9c2', '#c46f8f'], accent: '#ff4f97', glow: '#ff7db4', barrel: 0.035,
     act: { every: 0.32, kick: 0.7, reload: 'shake', reloadT: 1.1 } },
-  frost: { name: 'Freeze', kind: 'rifle', body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0.42,
-    act: { every: 0.24, kick: 0.7, reload: 'rifle' } },
+  frost: { name: 'Freeze', kind: 'pistol', device: true, body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0,
+    act: { every: 1.0, kick: 0.5, reload: 'self', reloadT: 1.3 } },
   pulse: { name: 'Pulse', kind: 'pistol', body: ['#fbf8ff', '#ddd2fb', '#9e90d6'], metal: ['#f6f3ff', '#d4ccf2', '#8f86c0'], grip: ['#f4efff', '#bfb0f0', '#7d6fbd'], accent: '#b58cff', glow: '#cdb0ff', barrel: 0.06,
     act: { every: 0.55, kick: 1.4, reload: 'self', reloadT: 1.3 } },
   blinker: { name: 'Blinker', kind: 'rifle', body: ['#fffaf4', '#f6dcd2', '#c6a1b4'], metal: ['#fffaf0', '#f1dcc4', '#c49a7c'], grip: ['#f3f0ff', '#c9c3ef', '#8b84bd'], accent: '#ff7a2e', glow: '#ff9a5c', barrel: 0.3, pearl: true,
@@ -71,6 +73,52 @@ function gradient(geo, stops) {
   return geo;
 }
 
+/** Freeze's frost beacon, from its NFT drawing: a rounded column held upright in the fist, a collar, a glass
+ *  chamber on top with a crystal glowing inside, a glowing band round the middle, grip ridges, a thumb button
+ *  and the monolith sliver on the front. Using it sends a pulse out of the chamber, not a shot down a barrel. */
+function buildBeacon(g, group, M, add) {
+  const cz = 0.035, R = 0.027;                     // column centre (the fist closes round it) and radius
+  const yb = -0.1, yt = 0.045;                     // column bottom and top
+  add(new THREE.CapsuleGeometry(R, yt - yb - 2 * R, 8, 28).translate(0, (yb + yt) / 2, cz), 'body', g.body);
+  add(new THREE.CapsuleGeometry(0.0035, 0.09, 4, 10).translate(-R * 0.62, -0.01, cz - R * 0.62), 'white'); // highlight
+  // grip ridges under the hand, the glowing band round the middle
+  for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(R * 1.01, 0.0022, 6, 36).rotateX(Math.PI / 2).translate(0, -0.06 - i * 0.012, cz), 'metal', g.metal);
+  add(new THREE.CylinderGeometry(R * 1.06, R * 1.06, 0.01, 36).translate(0, -0.012, cz), 'accent');
+  const band = add(new THREE.TorusGeometry(R * 1.07, 0.0026, 8, 40).rotateX(Math.PI / 2).translate(0, -0.012, cz), 'glow');
+  // collar, and the glass chamber on top with the crystal inside
+  add(new THREE.CylinderGeometry(R * 0.98, R * 1.02, 0.012, 36).translate(0, yt + 0.002, cz), 'metal', g.metal);
+  const ch0 = yt + 0.008, chH = 0.05;
+  add(new THREE.CapsuleGeometry(R * 0.85, chH - 2 * R * 0.85 + 0.02, 8, 28).translate(0, ch0 + chH / 2, cz), 'glass');
+  const crystal = new THREE.Group(); crystal.position.set(0, ch0 + chH / 2, cz); group.add(crystal);
+  const o = new THREE.OctahedronGeometry(0.016, 0); o.scale(0.75, 1.45, 0.75); crystal.add(new THREE.Mesh(o, M.ice));
+  const c2 = new THREE.OctahedronGeometry(0.007, 0); c2.scale(0.75, 1.45, 0.75); crystal.add(new THREE.Mesh(c2, M.glow));
+  add(new THREE.SphereGeometry(R * 0.6, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, ch0 + chH + 0.008, cz), 'metal', g.metal); // cap
+  // thumb button on the side, the monolith sliver on the front
+  add(new THREE.CylinderGeometry(0.007, 0.007, 0.006, 20).rotateZ(Math.PI / 2).translate(R + 0.002, 0.018, cz), 'metal', g.metal);
+  add(new THREE.CylinderGeometry(0.003, 0.003, 0.007, 14).rotateZ(Math.PI / 2).translate(R + 0.003, 0.018, cz), 'accent');
+  add(new THREE.BoxGeometry(0.009, 0.034, 0.008).translate(0, 0.018, cz - R - 0.002), 'sight');
+  const muzzle = new THREE.Vector3(0, ch0 + chH / 2, cz);
+  const flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: flashTexture(), color: g.glow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  flash.position.copy(muzzle); flash.scale.setScalar(0.12); flash.visible = false; group.add(flash);
+  let prevT = 0, spin = 0;
+  return {
+    group, flash, kind: 'pistol', act: g.act, muzzle,
+    fist: new THREE.Vector3(0, -0.05, cz), guard: null,
+    tick(t, fire = 0, rl = 0) {
+      const dt = Math.min(0.1, Math.max(0, t - prevT)); prevT = t;
+      const charge = rl > 0 ? 0.25 + 0.75 * THREE.MathUtils.smoothstep(rl, 0.1, 0.95) : 1;
+      spin += dt * (0.9 + 10 * fire + (rl > 0 ? 4 : 0));
+      crystal.rotation.y = spin; crystal.position.y = muzzle.y + 0.003 * Math.sin(t * 1.9);
+      crystal.scale.setScalar((1 + 0.3 * fire) * (0.7 + 0.3 * charge));
+      M.ice.emissiveIntensity = (0.3 + 0.12 * Math.sin(t * 2.6)) * charge + 1.4 * fire;
+      M.glow.emissiveIntensity = (1.9 + 0.45 * Math.sin(t * 2.2)) * charge + 4 * fire;
+      band.scale.setScalar(1 + 0.08 * fire);
+      M.accent.emissiveIntensity = 0.3 + 0.12 * Math.sin(t * 1.6 + 0.5) + 0.9 * fire;
+      M.sight.emissiveIntensity = 0.85 + 0.2 * Math.sin(t * 3.1) + 0.6 * fire;
+    },
+  };
+}
+
 /** Build one gun. Returns { group, flash, kind, muzzle, fist, guard, tick } (points in the group's space).
  *  fist: a pistol's grip middle, where her closed hand sits. tick(t, fire): the gun's own looping animation. */
 export function buildNftGun(id) {
@@ -90,6 +138,7 @@ export function buildNftGun(id) {
     sight: new THREE.MeshPhysicalMaterial({ color: '#ff8a3d', emissive: '#ff6a1f', emissiveIntensity: 0.9, roughness: 0.05, transmission: 0.5, thickness: 0.01, transparent: true, opacity: 0.85 }),
   };
   const add = (geo, mat, stops) => { if (stops) gradient(geo, stops); const m = new THREE.Mesh(geo, M[mat]); m.castShadow = true; group.add(m); return m; };
+  if (g.device) return buildBeacon(g, group, M, add);
 
   // ---- layout: rifles on the K-7's numbers, pistols at handgun size ----
   const Y = rifle ? 0.02 : 0.022;                 // body axis height (the grip hangs below it)

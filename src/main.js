@@ -7,9 +7,10 @@ import { createInput } from './input.js';
 import { createHud, fmtTime } from './hud.js';
 import { recordFinish, streak, shareText, drawCard } from './share.js';
 import { createWeapon, MAG } from './weapon.js';
-import { createEnemies } from './enemies.js';
+import { createEnemies, rollerCount } from './enemies.js';
 import { createCrates } from './crateplay.js';
-import { CRATE_KINDS } from './crates.js';
+import { CRATE_KINDS, CRATES_PER_MAZE } from './crates.js';
+import { createLobby } from './lobby.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './audio.js';
 import { createPost } from './post.js';
@@ -91,7 +92,7 @@ hud.setKills(0, DRONES);
 const touchUi = document.getElementById('touch');
 
 const state = { mode: 'title', t: 0, elapsed: 0, timerOn: false, retries: 0, hp: MAX_HP, sinceHurt: 99 };
-window.__maze = { maze, world, player, state, scene, camera, enemies, weapon, runner: () => runner, render: () => draw(), tick: (dt, inp) => tick(dt, inp) }; // debugging handle
+window.__maze = { maze, world, player, state, scene, camera, enemies, weapon, crates, runner: () => runner, render: () => draw(), tick: (dt, inp) => tick(dt, inp) }; // debugging handle
 
 const settings = createSettings({ touch: input.touch });
 const post = createPost(renderer, scene, camera, weapon);
@@ -229,6 +230,7 @@ async function refreshPot() {
       ? t.top.map((p, i) => `<li><span>${i + 1}. ${chain.short(p.who)}</span><span>${p.points.toLocaleString('en-US')} pts</span></li>`).join('')
       : `<li><span>No scores yet today. ${t.entries} run${t.entries === 1 ? '' : 's'} so far.</span></li>`;
     potBtn.textContent = `Play for the pot · ${Number(t.fee)} ETH`;
+    lobbyPot = { pot: `${Number(t.pot).toFixed(4)}<span>ETH</span>`, fee: chain.payAfter() ? `${Number(t.fee)} ETH when you record` : `${Number(t.fee)} ETH entry` };
   } catch { v.textContent = 'Could not reach the chain'; }
   refreshPowerup();
   refreshRepeat();
@@ -303,8 +305,23 @@ async function recordRun() {
   }
 }
 hud.on('submit-run', () => { if (ticket && lastRun) recordRun(); });
-hud.on('play-pot', async () => {
+// The lobby sits between the title and a fresh run: pick a look, see the day, then enter. Retries, restarts
+// and "run it again" go straight back in.
+const lobby = createLobby({ seed, crates: CRATES_PER_MAZE, sentries: DRONES, rollers: rollerCount(DRONES) });
+let lobbyPot = null; // { pot, fee } once the chain has answered
+function openLobby(forPot, enter) {
+  const st = chainStreak || streak(seed);
+  lobby.open({
+    pot: forPot && lobbyPot ? lobbyPot.pot : null,
+    fee: forPot ? (lobbyPot ? lobbyPot.fee : 'Play for the pot') : CFG.practice || OFFCHAIN || chain.enabled() ? 'Practice' : '',
+    streak: st,
+  }, enter, () => {});
+}
+hud.on('play-pot', () => {
   if (ticket) { state.retries = 0; startRun(); return; } // paid already, run not finished yet
+  openLobby(true, playPot);
+});
+async function playPot() {
   potBtn.disabled = true;
   try {
     setStatus(titleStatus, 'Connect your wallet…');
@@ -325,7 +342,7 @@ hud.on('play-pot', async () => {
     state.retries = 0; startRun();
   } catch (e) { setStatus(titleStatus, errText(e), 'bad'); }
   finally { potBtn.disabled = false; }
-});
+}
 function die() {
   setMode('dead'); input.unlock();
   hud.dead({ time: state.elapsed, kills: enemies.kills });
@@ -335,7 +352,7 @@ function toTitle() { setMode('title'); hud.show(false); hud.setScreen('title'); 
 
 input.onUnlock = () => { if (state.mode === 'play') pause(); };
 input.onPause = pause;
-hud.on('deploy', () => { state.retries = 0; startRun(); });
+hud.on('deploy', () => openLobby(false, () => { state.retries = 0; startRun(); }));
 hud.on('resume', resume);
 hud.on('restart', () => { state.retries++; startRun(); });
 hud.on('retry', () => { state.retries++; startRun(); });
