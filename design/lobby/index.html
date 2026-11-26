@@ -5,145 +5,157 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HAM Lobby Mockup</title>
 <!-- The lobby before a run, as a mockup: the game's own runner (src/runner.js) and its looks, standing on a
-     maze-concrete plinth in the day's room, with a small monolith behind. Numbers are samples. Serve the repo
-     root (python -m http.server 5300) and open /design/lobby/. -->
+     maze-concrete plinth in the day's room, with the monolith behind. Numbers are samples.
+     Open the file in Chrome started with --allow-file-access-from-files, or serve the repo root. -->
 <style>
 @font-face { font-family: 'Bread Island'; src: url(../../assets/bread-island.otf) format('opentype'); font-display: swap; }
 @font-face { font-family: 'Cabinet Grotesk'; src: url(../../assets/cabinet-grotesk.otf) format('opentype'); font-display: swap; }
+/* One focal point (the runner), everything else quiet: text sits on the room, not in boxes. Two type
+   voices only: Bread Island for the room's name, Cabinet Grotesk for everything else. */
 :root {
-  --ink: #1d1b27; --ink-dim: rgba(29, 27, 39, .62); --ink-faint: rgba(29, 27, 39, .18);
-  --glass: rgba(255, 255, 255, .42); --glass-hi: rgba(255, 255, 255, .72); --edge: rgba(255, 255, 255, .7);
-  --orange: #ff7a2e; --orange-soft: #ffd9c2; --signal: #e0708a;
-  --f-display: 'Bread Island', Georgia, serif; --f-label: 'Cabinet Grotesk', 'Segoe UI', system-ui, sans-serif;
-  --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px));
+  --ink: #1d1b27; --ink-2: rgba(29, 27, 39, .64); --ink-3: rgba(29, 27, 39, .4); --hair: rgba(29, 27, 39, .14);
+  --chip: rgba(255, 255, 255, .5); --chip-edge: rgba(255, 255, 255, .75);
+  --cta: #f2611b; --cta-hi: #ff8a45; --cta-ink: #fff;
+  --f-display: 'Bread Island', Georgia, serif; --f-ui: 'Cabinet Grotesk', 'Segoe UI', system-ui, sans-serif;
+  --gl: max(32px, env(safe-area-inset-left, 0px)); --gr: max(32px, env(safe-area-inset-right, 0px));
   --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
 }
-/* the room sets the ink: dark rooms (Red Room) flip it to light */
-body.light-ink { --ink: #fff4ee; --ink-dim: rgba(255, 244, 238, .74); --ink-faint: rgba(255, 244, 238, .24); --glass: rgba(60, 14, 10, .26); --glass-hi: rgba(60, 14, 10, .42); --edge: rgba(255, 230, 220, .45); }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #7c9fd9; color: var(--ink); font-family: var(--f-label); }
+body.light-ink { --ink: #fff6f1; --ink-2: rgba(255, 246, 241, .74); --ink-3: rgba(255, 246, 241, .5); --hair: rgba(255, 246, 241, .24); --chip: rgba(70, 12, 8, .24); --chip-edge: rgba(255, 220, 210, .35); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #7c9fd9; color: var(--ink); font-family: var(--f-ui); -webkit-font-smoothing: antialiased; }
 canvas { position: fixed; inset: 0; display: block; }
-.ui { position: fixed; inset: 0; pointer-events: none; padding: calc(20px + var(--sat)) var(--gr) calc(20px + var(--sab)) var(--gl); display: grid;
-  grid-template-columns: minmax(220px, 300px) 1fr minmax(220px, 300px); grid-template-rows: auto 1fr auto; gap: 16px; }
-.ui > * { pointer-events: auto; min-width: 0; }
-.k { font: 600 11px/1 var(--f-label); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-dim); }
-.plate { background: var(--glass); border: 1px solid var(--edge); border-radius: 18px; backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); padding: 16px; }
+button { font: inherit; color: inherit; }
+.lbl { font: 600 11px/1 var(--f-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--ink-2); }
+.ui { position: fixed; inset: 0; pointer-events: none; }
+.ui > * { position: absolute; pointer-events: auto; }
 
-/* top row */
-.brand { grid-column: 1; grid-row: 1; }
-.brand h1 { margin: 0; font: 600 15px/1 var(--f-label); letter-spacing: .32em; }
-.brand p { margin: 8px 0 0; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-dim); }
-.today { grid-column: 2; grid-row: 1; justify-self: center; text-align: center; }
-.today .day { font: 400 44px/.9 var(--f-display); letter-spacing: .02em; }
-.today .sub { margin-top: 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
-.me { grid-column: 3; grid-row: 1; justify-self: end; display: flex; gap: 8px; align-items: start; flex-wrap: wrap; justify-content: flex-end; }
-.chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; border-radius: 999px; background: var(--glass); border: 1px solid var(--edge);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-size: 12px; font-weight: 600; letter-spacing: .08em; }
-.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--orange); box-shadow: 0 0 10px var(--orange); }
-.chip.badge { background: linear-gradient(135deg, rgba(255, 140, 70, .5), rgba(255, 210, 170, .4)); }
+/* top bar */
+.top { top: calc(28px + var(--sat)); left: var(--gl); right: var(--gr); display: flex; justify-content: space-between; align-items: center; }
+.mark { font: 700 15px/1 var(--f-ui); letter-spacing: .34em; }
+.status { display: flex; gap: 8px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--chip); border: 1px solid var(--chip-edge);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font: 600 12.5px/1 var(--f-ui); letter-spacing: .02em; white-space: nowrap; }
+.chip .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cta-hi); box-shadow: 0 0 8px var(--cta-hi); }
+.chip small { font-weight: 500; color: var(--ink-2); font-size: 12.5px; }
 
-/* side panels */
-.left { grid-column: 1; grid-row: 2 / 4; align-self: end; display: grid; gap: 12px; }
-.right { grid-column: 3; grid-row: 2 / 4; align-self: end; display: grid; gap: 12px; }
-.plate h2 { margin: 0 0 12px; font: 600 11px/1 var(--f-label); letter-spacing: .24em; text-transform: uppercase; color: var(--ink-dim); display: flex; justify-content: space-between; }
-.skins { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.skin { appearance: none; border: 1px solid var(--ink-faint); background: var(--glass-hi); border-radius: 14px; padding: 8px 6px 9px; cursor: pointer; color: var(--ink);
-  font: 600 10.5px/1.15 var(--f-label); letter-spacing: .06em; text-transform: uppercase; display: grid; gap: 7px; justify-items: center; position: relative; }
-.skin .sw { width: 42px; height: 42px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .6), 0 0 14px var(--glow); }
-.skin[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
-.skin[disabled] { cursor: default; opacity: .5; }
-.skin .tag { position: absolute; top: -7px; right: -4px; padding: 3px 6px; border-radius: 999px; font-size: 8.5px; letter-spacing: .12em; background: var(--orange); color: #fff; }
-.skin[disabled] .tag { background: var(--ink-dim); }
-.note { margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-dim); }
+/* the day, left; the pot, right: both vertically centred on the runner */
+.day { left: var(--gl); top: 50%; transform: translateY(-62%); max-width: 300px; }
+.day h1 { margin: 12px 0 14px; font: 400 64px/.9 var(--f-display); letter-spacing: .01em; }
+.facts { display: grid; gap: 7px; font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.facts b { color: var(--ink); font-weight: 600; }
+.pot { right: var(--gr); top: 50%; transform: translateY(-62%); text-align: right; }
+.pot .big { margin: 12px 0 12px; font: 300 52px/.9 var(--f-ui); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pot .big span { font-size: 22px; font-weight: 500; letter-spacing: .04em; margin-left: 6px; }
+.split { display: inline-flex; gap: 4px; }
+.split i { display: block; height: 4px; border-radius: 2px; background: var(--ink); }
+.pot p { margin: 10px 0 0; font-size: 14px; color: var(--ink-2); }
 
-.slot { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--ink-faint); }
-.slot:first-of-type { border-top: 0; padding-top: 0; }
-.slot .ic { width: 46px; height: 46px; border-radius: 12px; background: var(--glass-hi); display: grid; place-items: center; font: 600 11px/1 var(--f-label); letter-spacing: .08em; }
-.slot .ic.sealed { background: linear-gradient(160deg, rgba(255, 255, 255, .8), rgba(255, 190, 150, .55)); box-shadow: inset 0 -4px 0 rgba(255, 122, 46, .55); }
-.slot b { display: block; font-size: 14px; letter-spacing: .04em; }
-.slot span { display: block; margin-top: 3px; font-size: 11.5px; color: var(--ink-dim); letter-spacing: .04em; }
-
-.updates ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 11px; }
-.updates li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; font-size: 13px; line-height: 1.35; }
-.updates time { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-dim); padding-top: 2px; }
-
-/* the way in */
-.go { grid-column: 2; grid-row: 3; justify-self: center; align-self: end; text-align: center; display: grid; gap: 12px; justify-items: center; }
-.enter { appearance: none; border: 0; cursor: pointer; padding: 20px 46px; border-radius: 999px; color: #fff; background: linear-gradient(180deg, #ff9450, #f2570f);
-  font: 400 30px/1 var(--f-display); letter-spacing: .03em; box-shadow: 0 10px 30px rgba(242, 87, 15, .35), inset 0 1px 0 rgba(255, 255, 255, .5); }
+/* bottom centre: pick a look, then go */
+.dock { left: 50%; bottom: calc(30px + var(--sab)); transform: translateX(-50%); display: grid; justify-items: center; gap: 16px; width: min(460px, calc(100vw - 36px)); }
+.looks-head { display: flex; align-items: baseline; gap: 10px; min-height: 16px; }
+.looks-head b { font: 600 15px/1 var(--f-ui); letter-spacing: .02em; }
+.looks-head span { font-size: 12.5px; color: var(--ink-2); }
+.swatches { display: flex; gap: 14px; }
+.sw { appearance: none; width: 40px; height: 40px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; position: relative; background: var(--sw);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .7) inset, 0 0 12px var(--glow), 0 2px 6px rgba(20, 16, 30, .18); transition: transform .15s; }
+.sw:hover:not([aria-disabled="true"]) { transform: translateY(-2px); }
+.sw[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--ink); }
+.sw[aria-disabled="true"] { cursor: default; filter: saturate(.4); opacity: .55; }
+.sw .lk, .sw .star { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.sw .lk { background: var(--ink); } .sw .lk svg { width: 9px; height: 9px; }
+.sw .star { background: var(--cta); font-size: 9px; }
+.enter { appearance: none; border: 0; cursor: pointer; width: 100%; height: 60px; border-radius: 999px; color: var(--cta-ink);
+  background: linear-gradient(180deg, var(--cta-hi), var(--cta)); font: 700 15px/1 var(--f-ui); letter-spacing: .22em; text-transform: uppercase;
+  box-shadow: 0 12px 28px rgba(242, 97, 27, .32), inset 0 1px 0 rgba(255, 255, 255, .45); display: flex; align-items: center; justify-content: center; gap: 14px; }
 .enter:hover { filter: brightness(1.05); }
-.go .fee { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink-dim); }
-.mock { position: fixed; left: 50%; transform: translateX(-50%); top: calc(100px + var(--sat)); pointer-events: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-.mock button { appearance: none; border: 1px dashed var(--ink-faint); background: transparent; color: var(--ink-dim); border-radius: 999px; padding: 5px 10px; font: 600 10px/1 var(--f-label); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
-.mock button[aria-pressed="true"] { border-style: solid; color: var(--ink); border-color: var(--ink); }
-#load { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--ink-dim); }
+.enter .fee { font-weight: 500; letter-spacing: .04em; text-transform: none; opacity: .88; font-size: 13.5px; padding-left: 14px; border-left: 1px solid rgba(255, 255, 255, .4); }
 
-/* phones: the runner up top, panels in a scroll strip at the bottom */
+/* bottom corners: what you carry, what's new */
+.carry { left: var(--gl); bottom: calc(34px + var(--sab)); display: grid; gap: 12px; }
+.carry ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.carry li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.carry li .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--chip); border: 1px solid var(--chip-edge); display: grid; place-items: center; font: 700 10px/1 var(--f-ui); letter-spacing: .04em; }
+.carry li .ic.sealed { background: linear-gradient(160deg, rgba(255, 255, 255, .85), rgba(255, 196, 160, .7)); box-shadow: inset 0 -3px 0 rgba(242, 97, 27, .6); }
+.carry li span { color: var(--ink-2); }
+.news { right: var(--gr); bottom: calc(34px + var(--sab)); width: 270px; display: grid; gap: 12px; text-align: right; }
+.news p { margin: 0; font-size: 14px; line-height: 1.4; }
+.news .pager { display: flex; justify-content: flex-end; gap: 6px; }
+.news .pager i { width: 18px; height: 3px; border-radius: 2px; background: var(--hair); }
+.news .pager i.on { background: var(--ink); }
+
+/* mockup aid: the day's rooms */
+.mock { top: calc(24px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: var(--chip); }
+.mock button { appearance: none; border: 0; background: transparent; color: var(--ink-2); padding: 7px 10px; font: 600 10px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; cursor: pointer; border-radius: 999px; }
+.mock button[aria-pressed="true"] { color: var(--ink); background: rgba(255, 255, 255, .75); }
+body.light-ink .mock button[aria-pressed="true"] { background: rgba(255, 255, 255, .2); }
+#load { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+
 @media (max-width: 860px) {
-  .ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; overflow-y: auto; overflow-x: hidden; pointer-events: auto; }
-  .brand, .today, .me, .go, .left, .right { grid-column: 1; }
-  .brand { grid-row: 1; } .me { grid-row: 2; justify-self: start; justify-content: flex-start; } .today { grid-row: 3; }
-  .go { grid-row: 4; margin-top: 40vh; } .left { grid-row: 5; } .right { grid-row: 6; }
-  .today .sub { letter-spacing: .08em; }
-  .left, .right { align-self: start; }
-  .today .day { font-size: 34px; }
-  .mock { display: none; } /* the room switcher is a desktop mockup aid */
+  :root { --gl: max(18px, env(safe-area-inset-left, 0px)); --gr: max(18px, env(safe-area-inset-right, 0px)); }
+  .top { top: calc(18px + var(--sat)); }
+  .status .chip small { display: none; }
+  .day { top: calc(70px + var(--sat)); transform: none; }
+  .day h1 { font-size: 44px; margin: 8px 0 8px; }
+  .facts { font-size: 12.5px; gap: 4px; }
+  .pot { top: calc(70px + var(--sat)); transform: none; }
+  .pot .big { font-size: 30px; margin: 8px 0 0; } .pot .big span { font-size: 14px; }
+  .pot p, .split { display: none; }
+  .carry, .news, .mock { display: none; }
+  .dock { bottom: calc(18px + var(--sab)); gap: 14px; }
+  .enter { height: 54px; font-size: 13.5px; }
+  .enter .fee { font-size: 12px; }
 }
 </style>
 </head>
 <body>
-<div id="load">Loading the runner…</div>
+<div id="load" class="lbl">Loading the runner</div>
 
 <div class="ui">
-  <div class="brand"><h1>HAM</h1><p>Home's a Maze</p></div>
+  <header class="top">
+    <div class="mark">HAM</div>
+    <div class="status">
+      <span class="chip"><span class="dot"></span>4-day streak <small>+30% points</small></span>
+      <span class="chip">&#9733; Backer No. 3</span>
+    </div>
+  </header>
 
-  <div class="today">
-    <div class="k">Today's maze</div>
-    <div class="day" id="dayName">No. 47 · Dusk</div>
-    <div class="sub"><span id="clock">New maze in 14:22:05</span> · 4 crates inside</div>
-  </div>
+  <section class="day">
+    <div class="lbl">Today &middot; Maze No. 47</div>
+    <h1 id="dayName">Dusk</h1>
+    <div class="facts">
+      <div><b id="clock">14:22:05</b> until the next maze</div>
+      <div>4 crates hidden inside</div>
+    </div>
+  </section>
 
-  <div class="me">
-    <span class="chip badge">★ Backer No. 3</span>
-    <span class="chip"><i></i>4 days in a row · +30% points</span>
-  </div>
+  <section class="pot">
+    <div class="lbl">Tonight&rsquo;s pot</div>
+    <div class="big">0.42<span>ETH</span></div>
+    <div class="split" aria-label="Split 40, 20, 10 percent"><i style="width:80px"></i><i style="width:40px;opacity:.6"></i><i style="width:20px;opacity:.35"></i></div>
+    <p>37 runs &middot; top three split it</p>
+  </section>
 
-  <div class="left">
-    <section class="plate">
-      <h2><span>Runner</span><span id="lookName">Blue glow</span></h2>
-      <div class="skins" id="skins"></div>
-      <p class="note">Your look shows in the lobby, your share card and every rival's view of your run.</p>
-    </section>
-    <section class="plate updates">
-      <h2><span>Updates</span><span>ham3d.fun</span></h2>
-      <ol>
-        <li><time>Nov 26</time><span>Second audit done: all 10 findings fixed and tested.</span></li>
-        <li><time>Nov 25</time><span>Crates are coming to solo runs: Blink and Decoy.</span></li>
-        <li><time>Dec 5</time><span>Backer pass mint closes on FundingWorks.</span></li>
-      </ol>
-    </section>
-  </div>
+  <div class="mock" id="rooms" aria-label="Mockup: try each day's room"></div>
 
-  <div class="right">
-    <section class="plate">
-      <h2><span>Loadout</span></h2>
-      <div class="slot"><div class="ic">K-7</div><div><b>K-7 carbine</b><span>Free · 30 rounds · marks fade</span></div></div>
-      <div class="slot"><div class="ic sealed"></div><div><b>Power-Up</b><span>Sealed packs open in January</span></div></div>
-      <div class="slot"><div class="ic">Q</div><div><b>Crates</b><span>Find Blink and Decoy in the maze</span></div></div>
-    </section>
-    <section class="plate">
-      <h2><span>Tonight's pot</span><span>00:00 UTC</span></h2>
-      <div style="font: 400 34px/1 var(--f-display)">0.42 ETH</div>
-      <p class="note">37 runs so far. Top three split it 40 / 20 / 10.</p>
-    </section>
-  </div>
+  <section class="carry">
+    <div class="lbl">Carrying</div>
+    <ul>
+      <li><span class="ic">K-7</span>K-7 carbine</li>
+      <li><span class="ic sealed"></span>Power-Up <span>&middot; opens in January</span></li>
+    </ul>
+  </section>
 
-  <div class="go">
-    <button class="enter" id="enter">Enter the maze</button>
-    <div class="fee">First run free with your pass · then 0.01 ETH</div>
-  </div>
+  <section class="news">
+    <div class="lbl">What&rsquo;s new</div>
+    <p>Second audit done. All 10 findings fixed and tested.</p>
+    <div class="pager"><i class="on"></i><i></i><i></i></div>
+  </section>
+
+  <section class="dock">
+    <div class="looks-head"><b id="lookName">Blue glow</b><span id="lookNote"></span></div>
+    <div class="swatches" id="skins" role="group" aria-label="Runner look"></div>
+    <button class="enter" id="enter">Enter the maze<span class="fee">Free with your pass</span></button>
+  </section>
 </div>
-
-<div class="mock" id="rooms" aria-label="Mockup: try each day's room"></div>
 
 <script type="importmap">
 { "imports": {
@@ -171,12 +183,12 @@ const ROOMS = [
 ];
 // the lobby's skins: the runner's looks, with the backer one locked to pass holders and one still to come
 const SKINS = [
-  { id: 'rim', name: 'Blue glow', sw: 'radial-gradient(circle at 35% 30%, #2a2733, #07060a 70%)', glow: '#5ff4ff' },
-  { id: 'pearl', name: 'Pearl', sw: 'radial-gradient(circle at 35% 30%, #fff, #cfcadc 75%)', glow: '#e6efff' },
-  { id: 'pink', name: 'Pink glass', sw: 'radial-gradient(circle at 35% 30%, #ffe6ee, #e8bccb 75%)', glow: '#ff6fa3' },
-  { id: 'ember', name: 'Backer ember', sw: 'radial-gradient(circle at 35% 30%, #2a2733, #07060a 70%)', glow: '#ff5a2e', tag: 'Backer' },
-  { id: 'frost', name: 'Frost glass', sw: 'radial-gradient(circle at 35% 30%, #dff6ff, #c9dcea 75%)', glow: '#5fd0ff', tag: 'Soon', locked: true },
-  { id: 'none', name: 'Season 1', sw: 'conic-gradient(#ff9a5c, #cdb0ff, #58b8b0, #ff9a5c)', glow: 'transparent', tag: 'May', locked: true },
+  { id: 'rim', name: 'Blue glow', sw: 'radial-gradient(circle at 35% 30%, #3a3644, #07060a 70%)', glow: 'rgba(95, 244, 255, .7)' },
+  { id: 'pearl', name: 'Pearl', sw: 'radial-gradient(circle at 35% 30%, #fff, #cfcadc 75%)', glow: 'rgba(230, 239, 255, .8)' },
+  { id: 'pink', name: 'Pink glass', sw: 'radial-gradient(circle at 35% 30%, #ffe6ee, #e8bccb 75%)', glow: 'rgba(255, 111, 163, .6)' },
+  { id: 'ember', name: 'Ember', sw: 'radial-gradient(circle at 35% 30%, #3a3644, #07060a 70%)', glow: 'rgba(255, 90, 46, .8)', note: 'Backers only', backer: true },
+  { id: 'frost', name: 'Frost glass', sw: 'radial-gradient(circle at 35% 30%, #dff6ff, #c9dcea 75%)', glow: 'rgba(95, 208, 255, .5)', note: 'Coming soon', locked: true },
+  { id: 'none', name: 'Season 1', sw: 'conic-gradient(#ff9a5c, #cdb0ff, #58b8b0, #ff9a5c)', glow: 'transparent', note: 'Unlocks in May', locked: true },
 ];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -232,7 +244,7 @@ function setRoom(i) {
   hemi.color.set(r.top).lerp(new THREE.Color('#ffffff'), 0.6);
   document.body.classList.toggle('light-ink', !!r.light);
   document.body.style.background = r.top;
-  document.getElementById('dayName').textContent = `No. 47 · ${r.name}`;
+  document.getElementById('dayName').textContent = r.name;
 }
 
 const camera = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.05, 80);
@@ -252,21 +264,27 @@ const runner = createRunner(scene);
 let look = 'rim';
 try { const s = localStorage.getItem('ham.look'); if (s && LOOKS[s]) look = s; } catch {}
 const box = document.getElementById('skins');
+const LOCK = '<svg viewBox="0 0 10 10" fill="currentColor"><rect x="1.5" y="4.5" width="7" height="5" rx="1"/><path d="M3 4.5V3a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+const showName = (s) => { document.getElementById('lookName').textContent = s.name; document.getElementById('lookNote').textContent = s.note || ''; };
 for (const s of SKINS) {
-  const b = document.createElement('button'); b.className = 'skin'; b.type = 'button';
+  const b = document.createElement('button'); b.className = 'sw'; b.type = 'button';
   b.style.setProperty('--sw', s.sw); b.style.setProperty('--glow', s.glow);
-  b.innerHTML = `<span class="sw"></span><span></span>${s.tag ? `<span class="tag">${s.tag}</span>` : ''}`;
-  b.children[1].textContent = s.name;
-  b.disabled = !!s.locked; b.setAttribute('aria-pressed', String(s.id === look));
+  b.title = s.name; b.setAttribute('aria-label', s.name + (s.note ? ` (${s.note})` : ''));
+  b.innerHTML = s.locked ? `<span class="lk">${LOCK}</span>` : s.backer ? '<span class="star">&#9733;</span>' : '';
+  if (s.locked) b.setAttribute('aria-disabled', 'true');
+  b.setAttribute('aria-pressed', String(s.id === look));
+  b.addEventListener('mouseenter', () => showName(s));
+  b.addEventListener('mouseleave', () => showName(SKINS.find((x) => x.id === look)));
   b.addEventListener('click', () => {
+    if (s.locked) return;
     look = s.id; runner.setLook(look); useEnv(look); spin = 1;
     try { localStorage.setItem('ham.look', look); } catch {}
-    box.querySelectorAll('.skin').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    document.getElementById('lookName').textContent = s.name;
+    box.querySelectorAll('.sw').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    showName(s);
   });
   box.append(b);
 }
-document.getElementById('lookName').textContent = SKINS.find((s) => s.id === look).name;
+showName(SKINS.find((s) => s.id === look));
 
 // ---- mockup-only: flip through the rooms ----
 const rooms = document.getElementById('rooms');
@@ -279,7 +297,7 @@ setRoom(0);
 
 // countdown to 00:00 UTC (real)
 const clock = document.getElementById('clock');
-const tickClock = () => { const ms = 86400000 - (Date.now() % 86400000), s = Math.floor(ms / 1000); clock.textContent = `New maze in ${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+const tickClock = () => { const ms = 86400000 - (Date.now() % 86400000), s = Math.floor(ms / 1000); clock.textContent = `${String(Math.floor(s / 3600)).padStart(2, '0')}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 tickClock(); setInterval(tickClock, 1000);
 
 const bust = `?v=${Date.now()}`;
@@ -293,7 +311,7 @@ runner.setVisible(true);
 let lobbyYaw = -0.7; let last = performance.now(), t = 0, spin = 0, yaw = 0.5, entering = -1;
 document.getElementById('enter').addEventListener('click', () => { entering = 0; });
 const target = new THREE.Vector3(0, 1.3, 0), up = new THREE.Vector3(0, 0.36, 0);
-window.lobby = { runner, camera, setRoom, scene, composer, yaw: (v) => { lobbyYaw = v; }, pick: (id) => [...document.querySelectorAll('.skin')][SKINS.findIndex((s) => s.id === id)].click() };
+window.lobby = { runner, camera, setRoom, scene, composer, yaw: (v) => { lobbyYaw = v; }, pick: (id) => [...document.querySelectorAll('.sw')][SKINS.findIndex((s) => s.id === id)].click() };
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
   spin = Math.max(0, spin - dt * 1.4);
@@ -301,11 +319,11 @@ renderer.setAnimationLoop((now) => {
   // the turn on a new look: she spins once on the plinth
   runner.update(dt, { pos: up, vel: new THREE.Vector3(), yaw: Math.PI + lobbyYaw + Math.sin(yaw) * 0.25 + spin * Math.PI * 2, pitch: 0,
     speed: 0, air: false, clipLift: true, crouch: 0, aim: 0, kick: 0, flash: false });
-  const a = -0.55 + Math.sin(t * 0.12) * 0.22, dist = phone() ? 9.5 : 9;
-  let cy = 2.3;
+  const a = -0.55 + Math.sin(t * 0.12) * 0.22, dist = phone() ? 8.6 : 9;
+  let cy = phone() ? 2.3 : 2.1;
   if (entering >= 0) { entering += dt; cy += entering * 1.2; } // mockup: the camera rises toward the maze
   camera.position.set(Math.sin(a) * dist, cy, Math.cos(a) * dist);
-  camera.lookAt(target.x + (phone() ? 0 : 0.15), target.y + (phone() ? -0.55 : 0), target.z);
+  camera.lookAt(target.x, target.y + (phone() ? -0.05 : -0.45), target.z);
   if (entering > 1.6) entering = -1;
   core.material.opacity = 0.5 + Math.sin(t * 1.7) * 0.08;
   composer.render();
