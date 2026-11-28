@@ -1,6 +1,6 @@
 # HAM PFP: 1,024 polaroids
 
-The PFP is 1,024 Blender stills of the runner, framed as polaroids, on Ethereum (contract: `contracts/src/HamPfp.sol`).
+The PFP is 1,024 Blender stills of the runner, chest-up portraits framed as polaroids, on Ethereum (contract: `contracts/src/HamPfp.sol`).
 You render; the scripts here handle the traits, the on-chain table and the metadata.
 
 ## The files
@@ -13,8 +13,21 @@ You render; the scripts here handle the traits, the on-chain table and the metad
 | `out/` | What `generate.mjs` writes: `rows.json`, `traits.bin`, `summary.txt`, `metadata/` | Generated |
 | `renders/` | The stills, `0000.png` to `1023.png` | Generated |
 
-The order of the 8 traits is fixed by the contract. Three of them matter to the game: **Skin** unlocks that lobby skin,
-**Held** that gun's look, **Perk** a point boost. Every PFP also gives one free run a day. The rest are looks only.
+The order of the 8 traits is fixed by the contract:
+
+| # | Trait | In Blender | In the game |
+|---|---|---|---|
+| 0 | Room | backdrop material (the site's two-colour gradients, colours in `traits.json`) | looks only |
+| 1 | Outfit | her body material, one per lobby skin | unlocks that skin |
+| 2 | Back | a rifle behind her (K-7, Blinker), collections | unlocks that gun |
+| 3 | Hair | hair material (Bald: a fully transparent material) | looks only |
+| 4 | Headwear | meshes fitted once to her head, collections | looks only |
+| 5 | Face | 2D stickers on planes in front of the face, collections | looks only |
+| 6 | Glow | rim lights (collections) + eye material | looks only |
+| 7 | Perk | frame finish (material) + a stamp on the bottom strip (collections) | point boost |
+
+Every PFP also gives one free run a day. Her pose and the camera never change, so anything fitted to her once fits
+all 1,024. Assets to swap between us (stickers, stamps, models) go in `design/pfp/assets/`.
 
 ## Steps
 
@@ -23,10 +36,15 @@ The order of the 8 traits is fixed by the contract. Three of them matter to the 
    `["Headwear:Hood", "Face:Mask"]`.
 2. **Pick the traits:** `node design/pfp/generate.mjs traits --seed 1`. Read `out/summary.txt` to see how often each
    value came up. Change weights or the seed and run it again until it looks right.
-3. **Set up the .blend.** One scene. Each trait value is a collection named `Trait/Value`, exactly as in `traits.json`
-   (`Room/Dusk`, `Skin/Pearl`, `Held/Marker`, ...). The frame, the runner's body, camera and lights stay outside those
-   collections. Optional: a World named `Room/Dusk` switches the background light with the room, and a material named
-   `Film/Faded` goes on an object named `PhotoFilm` for the print's finish. Check it:
+3. **Set up the .blend.** One scene. For each trait value, named `Trait/Value` exactly as in `traits.json`:
+   - things you show or hide (meshes, lights, stickers) go in a **collection** of that name: `Back/K-7`, `Face/Band-aid`;
+   - looks go in a **material** of that name: `Outfit/Pearl`, `Hair/Pink`, `Room/Dusk`. The script puts it on the object
+     named after the trait (`Outfit`, `Hair`, `Room`, `Perk` for the frame, `Glow` for the eyes), in all its slots;
+   - a value can have both (`Glow/Pink`: a collection of pink rim lights and a pink eye material). `None` needs nothing.
+   - **Blender deletes unused materials when you save.** Click the shield ("fake user") on every trait material that
+     isn't on an object right now, or it'll be gone next time you open the file.
+
+   Check it:
 
    ```
    blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --check

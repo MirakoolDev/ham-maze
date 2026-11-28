@@ -47,7 +47,7 @@ export async function holdings(player, provider = eth()) {
     const t = typeof pfp.traits === 'string' ? Buffer.from(pfp.traits.slice(2), 'hex') : Buffer.from(pfp.traits);
     pfp.ids.forEach((id, i) => {
       const row = t.subarray(i * 8, i * 8 + 8);
-      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.name, perk: row[PERK.slot] });
+      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.unlocks, perk: row[PERK.slot] });
     });
   }
   return { pfps, backer: BigInt(backer) > 0n };

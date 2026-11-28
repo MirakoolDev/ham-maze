@@ -1,193 +1,58 @@
 {
- "_note": "DRAFT trait list for the 1,024 HAM PFP polaroids. Slot order is fixed by the contract (8 one-byte slots). Value ids are the array index. weight = how often it comes up; game = what it unlocks in the game (null = looks only). Names and weights are placeholders until the art is set. exclude: pairs like [\"Headwear:Hood\", \"Face:Mask\"] that must never appear together. In Blender, each value is a collection named \"Trait/Value\" (e.g. \"Room/Dusk\"); a value named \"None\" or \"Nothing\" needs no collection. \"visual\": false marks a trait that is not drawn (Perk), so it needs no collection.",
+ "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. Hair, Headwear, Face and Glow names are placeholders. exclude: pairs like [\"Headwear:Cap\", \"Face:Visor\"] that must never appear together. In Blender, a value is a collection and/or a material named \"Trait/Value\" (see render_ham.py); \"None\" needs neither.",
  "supply": 1024,
  "slots": [
-  {
-   "slot": 0,
-   "trait": "Room",
-   "game": "room",
-   "values": [
-    {
-     "name": "Red Room",
-     "weight": 22
-    },
-    {
-     "name": "Dusk",
-     "weight": 22
-    },
-    {
-     "name": "Pool",
-     "weight": 22
-    },
-    {
-     "name": "Iris",
-     "weight": 22
-    },
-    {
-     "name": "Dunes",
-     "weight": 12
-    }
-   ]
-  },
-  {
-   "slot": 1,
-   "trait": "Skin",
-   "game": "skin",
-   "values": [
-    {
-     "name": "Rim",
-     "weight": 30,
-     "unlocks": "rim"
-    },
-    {
-     "name": "Pearl",
-     "weight": 25,
-     "unlocks": "pearl"
-    },
-    {
-     "name": "Pink",
-     "weight": 25,
-     "unlocks": "pink"
-    },
-    {
-     "name": "Frost",
-     "weight": 12,
-     "unlocks": "frost"
-    },
-    {
-     "name": "Season",
-     "weight": 8,
-     "unlocks": "season"
-    }
-   ]
-  },
-  {
-   "slot": 2,
-   "trait": "Held",
-   "game": "gun",
-   "values": [
-    {
-     "name": "Nothing",
-     "weight": 30
-    },
-    {
-     "name": "K-7",
-     "weight": 25
-    },
-    {
-     "name": "Marker",
-     "weight": 18
-    },
-    {
-     "name": "Freeze",
-     "weight": 10
-    },
-    {
-     "name": "Pulse",
-     "weight": 10
-    },
-    {
-     "name": "Blinker",
-     "weight": 4
-    },
-    {
-     "name": "Snare",
-     "weight": 3
-    }
-   ]
-  },
-  {
-   "slot": 3,
-   "trait": "Headwear",
-   "game": null,
-   "values": [
-    {
-     "name": "None",
-     "weight": 40
-    },
-    {
-     "name": "TBD",
-     "weight": 60
-    }
-   ]
-  },
-  {
-   "slot": 4,
-   "trait": "Face",
-   "game": null,
-   "values": [
-    {
-     "name": "TBD",
-     "weight": 100
-    }
-   ]
-  },
-  {
-   "slot": 5,
-   "trait": "Object",
-   "game": null,
-   "values": [
-    {
-     "name": "None",
-     "weight": 50
-    },
-    {
-     "name": "Glowing monolith shard",
-     "weight": 50
-    }
-   ]
-  },
-  {
-   "slot": 6,
-   "trait": "Film",
-   "game": null,
-   "values": [
-    {
-     "name": "Classic",
-     "weight": 60
-    },
-    {
-     "name": "Faded",
-     "weight": 25
-    },
-    {
-     "name": "Light leak",
-     "weight": 12
-    },
-    {
-     "name": "Double exposure",
-     "weight": 3
-    }
-   ]
-  },
-  {
-   "slot": 7,
-   "trait": "Perk",
-   "game": "perk",
-   "values": [
-    {
-     "name": "None",
-     "weight": 55,
-     "boostBps": 0
-    },
-    {
-     "name": "Quick hands",
-     "weight": 25,
-     "boostBps": 500
-    },
-    {
-     "name": "Pathfinder",
-     "weight": 15,
-     "boostBps": 1000
-    },
-    {
-     "name": "Homing",
-     "weight": 5,
-     "boostBps": 1500
-    }
-   ],
-   "visual": false
-  }
+  { "slot": 0, "trait": "Room", "game": "room", "values": [
+   { "name": "Red Room", "weight": 20, "top": "#d24a37", "bottom": "#8d2119" },
+   { "name": "Dusk", "weight": 22, "top": "#7c9fd9", "bottom": "#f4d0bb" },
+   { "name": "Pool", "weight": 22, "top": "#58b8b0", "bottom": "#d7efe9" },
+   { "name": "Iris", "weight": 20, "top": "#9985de", "bottom": "#f3d1e4" },
+   { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" }
+  ] },
+  { "slot": 1, "trait": "Outfit", "game": "skin", "values": [
+   { "name": "Blue glow", "weight": 30, "unlocks": "rim" },
+   { "name": "Pearl", "weight": 25, "unlocks": "pearl" },
+   { "name": "Pink glass", "weight": 25, "unlocks": "pink" },
+   { "name": "Frost glass", "weight": 12, "unlocks": "frost" },
+   { "name": "Season 1", "weight": 8, "unlocks": "season" }
+  ] },
+  { "slot": 2, "trait": "Back", "game": "gun", "values": [
+   { "name": "None", "weight": 45 },
+   { "name": "K-7", "weight": 40, "unlocks": "k7" },
+   { "name": "Blinker", "weight": 15, "unlocks": "blinker" }
+  ] },
+  { "slot": 3, "trait": "Hair", "game": null, "values": [
+   { "name": "Black", "weight": 25 },
+   { "name": "Platinum", "weight": 20 },
+   { "name": "Pink", "weight": 18 },
+   { "name": "Copper", "weight": 17 },
+   { "name": "Blue", "weight": 14 },
+   { "name": "Bald", "weight": 6 }
+  ] },
+  { "slot": 4, "trait": "Headwear", "game": null, "values": [
+   { "name": "None", "weight": 60 },
+   { "name": "Cap", "weight": 40 }
+  ] },
+  { "slot": 5, "trait": "Face", "game": null, "values": [
+   { "name": "None", "weight": 45 },
+   { "name": "Band-aid", "weight": 25 },
+   { "name": "Blush strokes", "weight": 20 },
+   { "name": "Shapes", "weight": 10 }
+  ] },
+  { "slot": 6, "trait": "Glow", "game": null, "values": [
+   { "name": "Cyan", "weight": 22 },
+   { "name": "Pink", "weight": 20 },
+   { "name": "Orange", "weight": 18 },
+   { "name": "Violet", "weight": 18 },
+   { "name": "Mint", "weight": 14 },
+   { "name": "White", "weight": 8 }
+  ] },
+  { "slot": 7, "trait": "Perk", "game": "perk", "values": [
+   { "name": "None", "weight": 55, "boostBps": 0 },
+   { "name": "+5% points", "weight": 25, "boostBps": 500 },
+   { "name": "+10% points", "weight": 15, "boostBps": 1000 },
+   { "name": "+15% points", "weight": 5, "boostBps": 1500 }
+  ] }
  ],
  "exclude": []
 }

@@ -1,18 +1,21 @@
 """HAM PFP: renders the polaroids in Blender, one still per row of out/rows.json.
 
-Scene setup (one .blend for the whole collection):
-  - Every trait value is a collection named "Trait/Value", exactly as in traits.json, e.g. "Room/Dusk",
-    "Skin/Pearl", "Held/Marker", "Film/Light leak". It can sit anywhere in the outliner.
-  - A value named "None" or "Nothing" needs no collection: nothing from that trait shows. A trait marked
-    "visual": false in traits.json (the Perk) isn't drawn and needs none at all.
-  - Optional: a World named "Room/Dusk" (etc.) is switched in with that Room, for the background light.
-  - Optional: a material named "Film/Faded" (etc.) is put on the object named "PhotoFilm", for the print's look.
-  - Everything that's always there (the polaroid frame, the runner's body, camera, lights) stays outside
-    those collections and is never touched.
+Scene setup (one .blend for the whole collection). For every trait value, "Trait/Value" exactly as in
+traits.json, make whichever of these fits:
+  - a collection named "Back/K-7", "Headwear/Cap", "Face/Band-aid", ... for things that are meshes or
+    lights. Only the picked value's collection is shown; the others in that trait are hidden.
+  - a material named "Outfit/Pearl", "Hair/Pink", "Glow/Cyan", "Room/Dusk", "Perk/+5% points", ... for
+    things that are a look. It goes on every object named after the trait ("Outfit", "Hair", "Hair.001")
+    or with a custom property ham = "Outfit", in all of that object's material slots. So keep the eyes
+    their own object (named "Glow") if they glow with the rim.
+  - a World named "Room/Dusk" (etc.) is switched in too, if you'd rather light the room with a World.
+  A value can have both, e.g. a "Glow/Pink" collection of rim lights and a "Glow/Pink" eye material.
+  A value named "None" needs nothing. Everything that's always there (camera, her body mesh, the base
+  lights) stays outside the trait collections.
 
 Run it from a terminal, not the Blender UI (from the maze-shooter folder):
   blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --check
-      lists every trait value with no matching collection, and stops
+      lists every trait value with nothing in the scene, and stops
   blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --rows 0-9 --preview
       renders rows 0 to 9 small and fast, to check combinations
   blender ham_pfp.blend --background --python design/pfp/render_ham.py --
@@ -29,6 +32,18 @@ import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NONE = {"None", "Nothing"}
+
+
+def by_name(blocks, traits):
+    """{trait: {value: datablock}} for every datablock named "Trait/Value"."""
+    out = {t: {} for t in traits}
+    for b in blocks:
+        if "/" in b.name:
+            trait, value = b.name.split("/", 1)
+            if trait in out:
+                out[trait][value] = b
+    return out
+
 
 
 def parse_args():
@@ -65,22 +80,36 @@ def main():
     data = json.load(open(os.path.join(HERE, "out", "rows.json"), encoding="utf-8"))
     rows = data["rows"]
 
-    # every "Trait/Value" collection, by trait
-    by_trait = {s["trait"]: {} for s in traits["slots"]}
-    for col in bpy.data.collections:
-        if "/" in col.name:
-            trait, value = col.name.split("/", 1)
-            if trait in by_trait:
-                by_trait[trait][value] = col
+    names = [s["trait"] for s in traits["slots"] if s.get("visual", True)]
+    cols = by_name(bpy.data.collections, names)
+    mats = by_name(bpy.data.materials, names)
+    worlds = by_name(bpy.data.worlds, names)
+    # the objects that take each trait's material: named after it ("Hair", "Hair.001") or tagged ham = "Hair"
+    targets = {t: [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "SURFACE", "META", "FONT")
+                   and (o.name == t or o.name.startswith(t + ".") or o.get("ham") == t)] for t in names}
 
-    missing = [f'{s["trait"]}/{v["name"]}' for s in traits["slots"] if s.get("visual", True) for v in s["values"]
-               if v["name"] not in NONE and v["name"] not in by_trait[s["trait"]]]
-    if missing or opts["check"]:
-        print("HAM: no collection for:" if missing else "HAM: every trait value has a collection.")
+    # each target's own materials, put back when its trait's pick has no material (e.g. "None")
+    original = {o.name: [slot.material for slot in o.material_slots] for ts in targets.values() for o in ts}
+
+    missing, untargeted = [], []
+    for s in traits["slots"]:
+        t = s["trait"]
+        if t not in names:
+            continue
+        for v in s["values"]:
+            n = v["name"]
+            if n not in NONE and n not in cols[t] and n not in mats[t] and n not in worlds[t]:
+                missing.append(f"{t}/{n}")
+        if mats[t] and not targets[t]:
+            untargeted.append(t)
+    if missing or untargeted or opts["check"]:
+        print("HAM: nothing in the scene for:" if missing else "HAM: every trait value has something in the scene.")
         for m in missing:
-            print("   ", m)
-        if missing and not opts["check"]:
-            print("HAM: add these collections (or run with --check to list them) before rendering.")
+            print("   ", m, "(add a collection or a material with this name)")
+        for t in untargeted:
+            print(f"HAM: there are {t}/... materials but no object named {t} to put them on")
+        if (missing or untargeted) and not opts["check"]:
+            print("HAM: fix these before rendering.")
         return
 
     scene = bpy.context.scene
@@ -92,7 +121,6 @@ def main():
             scene.eevee.taa_render_samples = 16
     scene.render.image_settings.file_format = "PNG"
     os.makedirs(opts["out"], exist_ok=True)
-    film_obj = bpy.data.objects.get("PhotoFilm")
 
     todo = row_list(opts["rows"], len(rows))
     for n, r in enumerate(todo, 1):
@@ -100,16 +128,19 @@ def main():
         if os.path.exists(path) and not opts["force"]:
             continue
         chosen = rows[r]["traits"]
-        for trait, cols in by_trait.items():
-            for value, col in cols.items():
-                col.hide_render = value != chosen[trait]
-                col.hide_viewport = value != chosen[trait]
-        world = bpy.data.worlds.get(f'Room/{chosen.get("Room", "")}')
-        if world:
-            scene.world = world
-        mat = bpy.data.materials.get(f'Film/{chosen.get("Film", "")}')
-        if film_obj and mat:
-            film_obj.active_material = mat
+        for t in names:
+            pick = chosen[t]
+            for value, col in cols[t].items():
+                col.hide_render = col.hide_viewport = value != pick
+            mat = mats[t].get(pick)
+            for o in targets[t]:
+                if mat and not o.material_slots:
+                    o.data.materials.append(mat)
+                for i, slot in enumerate(o.material_slots):
+                    old = original[o.name]
+                    slot.material = mat if mat else (old[i] if i < len(old) else None)
+            if pick in worlds[t]:
+                scene.world = worlds[t][pick]
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print(f"HAM: {n}/{len(todo)}  row {r:04d}  " + ", ".join(f"{k} {v}" for k, v in chosen.items()))

@@ -38,8 +38,8 @@ function check() {
     const names = new Set(s.values.map((v) => v.name));
     if (names.size !== s.values.length) throw new Error(`${s.trait}: two values share a name`);
   });
-  const combos = LIST.slots.reduce((n, s) => n * s.values.length, 1);
-  if (combos < SUPPLY * 3) throw new Error(`only ${combos} combinations for ${SUPPLY} PFPs: add values`);
+  const combos = LIST.slots.filter((s) => s.visual !== false).reduce((n, s) => n * s.values.length, 1);
+  if (combos < SUPPLY * 3) throw new Error(`only ${combos} different looks for ${SUPPLY} PFPs: add values`);
 }
 
 // a small seeded generator, so the same seed always gives the same collection
@@ -71,7 +71,7 @@ function traits() {
   while (rows.length < SUPPLY) {
     if (++tries > SUPPLY * 1000) throw new Error('could not find enough different rows: add values or loosen exclude');
     const ids = LIST.slots.map((s) => pick(s.values, r));
-    const key = ids.join(',');
+    const key = ids.filter((_, j) => LIST.slots[j].visual !== false).join(','); // every polaroid must LOOK different
     if (seen.has(key) || !allowed(ids)) continue;
     seen.add(key);
     rows.push(ids);
