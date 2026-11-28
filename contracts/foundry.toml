@@ -17,3 +17,4 @@ fs_permissions = [{ access = "read", path = "./test/fixtures" }, { access = "rea
 
 [rpc_endpoints]
 robinhood = "https://rpc.mainnet.chain.robinhood.com"
+mainnet = "https://ethereum-rpc.publicnode.com"

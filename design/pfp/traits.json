@@ -1,0 +1,24 @@
+{
+  "_note": "DRAFT trait list for the 1,024 HAM PFP polaroids. Slot order is fixed by the contract (8 one-byte slots). Value ids are the array index. weight = how often it comes up; game = what it unlocks in the game (null = looks only). Names and weights are placeholders until the art is set.",
+  "supply": 1024,
+  "slots": [
+    { "slot": 0, "trait": "Room", "game": "room", "values": [
+      { "name": "Red Room", "weight": 22 }, { "name": "Dusk", "weight": 22 }, { "name": "Pool", "weight": 22 },
+      { "name": "Iris", "weight": 22 }, { "name": "Dunes", "weight": 12 } ] },
+    { "slot": 1, "trait": "Skin", "game": "skin", "values": [
+      { "name": "Rim", "weight": 30, "unlocks": "rim" }, { "name": "Pearl", "weight": 25, "unlocks": "pearl" },
+      { "name": "Pink", "weight": 25, "unlocks": "pink" }, { "name": "Frost", "weight": 12, "unlocks": "frost" },
+      { "name": "Season", "weight": 8, "unlocks": "season" } ] },
+    { "slot": 2, "trait": "Held", "game": "gun", "values": [
+      { "name": "Nothing", "weight": 30 }, { "name": "K-7", "weight": 25 }, { "name": "Marker", "weight": 18 },
+      { "name": "Freeze", "weight": 10 }, { "name": "Pulse", "weight": 10 }, { "name": "Blinker", "weight": 4 }, { "name": "Snare", "weight": 3 } ] },
+    { "slot": 3, "trait": "Headwear", "game": null, "values": [ { "name": "None", "weight": 40 }, { "name": "TBD", "weight": 60 } ] },
+    { "slot": 4, "trait": "Face", "game": null, "values": [ { "name": "TBD", "weight": 100 } ] },
+    { "slot": 5, "trait": "Object", "game": null, "values": [ { "name": "None", "weight": 50 }, { "name": "Glowing monolith shard", "weight": 50 } ] },
+    { "slot": 6, "trait": "Film", "game": null, "values": [
+      { "name": "Classic", "weight": 60 }, { "name": "Faded", "weight": 25 }, { "name": "Light leak", "weight": 12 }, { "name": "Double exposure", "weight": 3 } ] },
+    { "slot": 7, "trait": "Perk", "game": "perk", "values": [
+      { "name": "None", "weight": 55, "boostBps": 0 }, { "name": "Quick hands", "weight": 25, "boostBps": 500 },
+      { "name": "Pathfinder", "weight": 15, "boostBps": 1000 }, { "name": "Homing", "weight": 5, "boostBps": 1500 } ] }
+  ]
+}

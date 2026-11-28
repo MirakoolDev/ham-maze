@@ -23,28 +23,6 @@ contract MockNFT {
     }
 }
 
-contract MockPowerUp {
-    address public game;
-    mapping(address => uint32) public kills;
-    mapping(address => uint32) public mazesCompleted;
-
-    function setGame(address g) external {
-        game = g;
-    }
-
-    function recordRun(address player, uint32 k, bool completed) external {
-        require(msg.sender == game, "not game");
-        kills[player] += k;
-        if (completed) mazesCompleted[player] += 1;
-    }
-}
-
-contract RevertingPowerUp {
-    function recordRun(address, uint32, bool) external pure {
-        revert("nope");
-    }
-}
-
 contract HamRobinhoodTest is Test {
     HamRobinhood run;
     uint256 refereeKey = 0xA11CE;
@@ -78,9 +56,13 @@ contract HamRobinhoodTest is Test {
     }
 
     function sign(address p, uint32 attempt, uint32 t, uint32 kills, bool completed) internal view returns (bytes memory) {
+        return sign(p, attempt, t, kills, completed, 0);
+    }
+
+    function sign(address p, uint32 attempt, uint32 t, uint32 kills, bool completed, uint256 pass) internal view returns (bytes memory) {
         bytes32 h = keccak256(
             abi.encodePacked(
-                "\x19Ethereum Signed Message:\n32", run.runDigest(day, p, attempt, pts(t), t, kills, completed, 0)
+                "\x19Ethereum Signed Message:\n32", run.runDigest(day, p, attempt, pts(t), t, kills, completed, 0, pass)
             )
         );
         (uint8 v, bytes32 r, bytes32 s) = vm.sign(refereeKey, h);
@@ -100,7 +82,7 @@ contract HamRobinhoodTest is Test {
         uint32 attempt = run.attempts(day, p);
         bytes memory sig = sign(p, attempt, t); // compute before prank: sign() itself calls out to the contract
         vm.prank(p);
-        tokenId = run.playRun{value: FEE}(HamRobinhood.RunResult({points: pts(t), timeMs: t, kills: 2, completed: true, attempt: attempt, boostBps: 0}), sig, referrer);
+        tokenId = run.playRun{value: FEE}(HamRobinhood.RunResult({points: pts(t), timeMs: t, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: 0}), sig, referrer);
     }
 
     // ── single-tx play ──────────────────────────────────────────────────────────
@@ -128,7 +110,7 @@ contract HamRobinhoodTest is Test {
         bytes memory sig = sign(alice, attempt, 100);
         vm.prank(alice);
         vm.expectRevert(HamRobinhood.WrongFee.selector);
-        run.playRun{value: FEE - 1}(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0}), sig, address(0));
+        run.playRun{value: FEE - 1}(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: 0}), sig, address(0));
     }
 
     function test_badSignatureReverts() public {
@@ -136,7 +118,7 @@ contract HamRobinhoodTest is Test {
         bytes memory sig = sign(bob, attempt, 100); // signed for bob, played by alice
         vm.prank(alice);
         vm.expectRevert(HamRobinhood.BadSignature.selector);
-        run.playRun{value: FEE}(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0}), sig, address(0));
+        run.playRun{value: FEE}(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: 0}), sig, address(0));
     }
 
     // ── repeat runs ─────────────────────────────────────────────────────────────
@@ -349,22 +331,52 @@ contract HamRobinhoodTest is Test {
 
     // ── free runs for holders ───────────────────────────────────────────────────
     function test_holderGetsOneFreeRunPerDay() public {
-        MockNFT nft = new MockNFT();
-        vm.prank(owner);
-        run.setHolderToken(address(nft));
-        uint256 passId = nft.mint(alice);
+        uint256 passKey = (uint256(1) << 160) | 7; // HAM PFP #7, as the referee signs it
 
         uint32 attempt = run.attempts(day, alice);
-        bytes memory sig1 = sign(alice, attempt, 100);
+        bytes memory sig1 = sign(alice, attempt, 100, 2, true, passKey);
         vm.prank(alice);
-        run.playFreeRun(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0}), sig1, address(0), passId);
+        run.playFreeRun(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: passKey}), sig1, address(0));
+        assertTrue(run.freeRunUsed(day, passKey));
 
         // second free run on the same pass the same day is refused
         attempt = run.attempts(day, alice);
-        bytes memory sig2 = sign(alice, attempt, 90);
+        bytes memory sig2 = sign(alice, attempt, 90, 2, true, passKey);
         vm.prank(alice);
         vm.expectRevert(HamRobinhood.WrongFee.selector);
-        run.playFreeRun(HamRobinhood.RunResult({points: pts(90), timeMs: 90, kills: 2, completed: true, attempt: attempt, boostBps: 0}), sig2, address(0), passId);
+        run.playFreeRun(HamRobinhood.RunResult({points: pts(90), timeMs: 90, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: passKey}), sig2, address(0));
+
+        // ...but the same pass number in the other collection (the FundingWorks pass) is its own pass
+        uint256 backerKey = (uint256(2) << 160) | 7;
+        bytes memory sig3 = sign(alice, attempt, 90, 2, true, backerKey);
+        vm.prank(alice);
+        run.playFreeRun(HamRobinhood.RunResult({points: pts(90), timeMs: 90, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: backerKey}), sig3, address(0));
+    }
+
+    function test_freeRunNeedsASignedPass() public {
+        uint32 attempt = run.attempts(day, alice);
+        bytes memory sig = sign(alice, attempt, 100);
+        vm.prank(alice);
+        vm.expectRevert(HamRobinhood.NotPass.selector);
+        run.playFreeRun(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: 0}), sig, address(0));
+    }
+
+    function test_freeRunSignatureCantBeSpentAsAPaidRun() public {
+        uint256 passKey = (uint256(1) << 160) | 7;
+        uint32 attempt = run.attempts(day, alice);
+        bytes memory sig = sign(alice, attempt, 100, 2, true, passKey);
+        vm.prank(alice);
+        vm.expectRevert(HamRobinhood.NotPass.selector);
+        run.playRun{value: FEE}(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: passKey}), sig, address(0));
+    }
+
+    function test_passIsPartOfTheSignature() public {
+        // a paid run's signature (pass 0) can't be turned into a free run by naming a pass
+        uint32 attempt = run.attempts(day, alice);
+        bytes memory sig = sign(alice, attempt, 100);
+        vm.prank(alice);
+        vm.expectRevert(HamRobinhood.BadSignature.selector);
+        run.playFreeRun(HamRobinhood.RunResult({points: pts(100), timeMs: 100, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: (uint256(1) << 160) | 7}), sig, address(0));
     }
 
     // ── crew bonus ───────────────────────────────────────────────────────────────
@@ -382,25 +394,6 @@ contract HamRobinhoodTest is Test {
         // bob ranked #1 (fastest of the referred three); referral reward should use the crew bps
         uint256 reward = run.referralOwed(alice);
         assertGt(reward, 0);
-    }
-
-    function test_powerUpIsNotifiedAfterARun() public {
-        MockPowerUp pu = new MockPowerUp();
-        pu.setGame(address(run));
-        vm.prank(owner);
-        run.setPowerUp(address(pu));
-
-        play(alice, 100);
-        assertEq(pu.kills(alice), 2);
-        assertEq(pu.mazesCompleted(alice), 1);
-    }
-
-    function test_revertingPowerUpNeverBlocksARun() public {
-        RevertingPowerUp pu = new RevertingPowerUp();
-        vm.prank(owner);
-        run.setPowerUp(address(pu));
-        // should not revert even though the power-up contract always reverts
-        play(alice, 100);
     }
 
     function test_scoreArtIsSealedUntilTheDayEnds() public {

@@ -4,6 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import { referee } from './referee.js';
 import { settleDue } from './settle.js';
+import perksHandler from './perks.js';
 
 try {
   for (const line of fs.readFileSync(new URL('../.env.local', import.meta.url), 'utf8').split(/\r?\n/)) {
@@ -18,6 +19,10 @@ http.createServer(async (req, res) => {
   if (req.url.startsWith('/api/settle')) {
     try { const out = await settleDue({ dry: /[?&]dry=1/.test(req.url) }); return send(out.status, out.body); }
     catch (e) { return send(500, { error: e.shortMessage || e.message }); }
+  }
+  if (req.url.startsWith('/api/perks')) {
+    const shim = { setHeader() {}, status(c) { return { json: (b) => send(c, b) }; } };
+    return perksHandler(req, shim);
   }
   if (req.method !== 'POST' || !req.url.startsWith('/api/referee')) return send(404, { error: 'Not found' });
   let raw = '';

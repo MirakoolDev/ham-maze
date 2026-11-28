@@ -18,6 +18,10 @@ pragma solidity 0.8.26;
 /// A sealed pack cannot be transferred: once its block hash exists, anyone could read what is inside,
 /// and selling only the bad ones would cheat the buyer.
 ///
+/// Power-Ups live on Ethereum, beside the HAM PFP; the game runs on Robinhood Chain. A game contract on
+/// another chain can't call this one, so each gun's run and kill tally is posted here in batches by an
+/// allowed keeper (the referee's), which knows what each wallet carried when it signed the run.
+///
 /// The lineup is data, not code: the owner adds kinds (name, rarity, cap) and uploads each kind's art
 /// and the pack art, then calls `lock()`. Sales open at the lock, after which no kind or art changes.
 contract HamPowerUps {
@@ -41,7 +45,7 @@ contract HamPowerUps {
     }
 
     address public owner;
-    mapping(address => bool) public isGame; // the game contracts allowed to call recordRun (daily run, later multiplayer)
+    mapping(address => bool) public isGame; // who may report runs: a game on this chain, or the referee's keeper for Robinhood
     bool public locked; // lineup and art frozen for good; sales open
 
     // the price: basePrice for the day's first pack, times `growth` (1e18 = x1) for every pack after
@@ -271,9 +275,27 @@ contract HamPowerUps {
         if (!isGame[msg.sender]) revert NotGame();
         uint256 tokenId = equipped[player];
         if (tokenId == 0 || _owner[tokenId] != player) return;
+        _tally(tokenId, 1, kills);
+    }
+
+    /// @notice An allowed keeper posts runs played on another chain, by gun: `runs[i]` runs and
+    /// `kills[i]` kills for `tokenIds[i]`. Guns still sealed or never minted are skipped, not reverted,
+    /// so one bad entry never blocks a batch.
+    function recordRuns(uint256[] calldata tokenIds, uint32[] calldata runs, uint32[] calldata kills) external {
+        if (!isGame[msg.sender]) revert NotGame();
+        if (tokenIds.length != runs.length || tokenIds.length != kills.length) revert BadCount();
+        for (uint256 i; i < tokenIds.length; ++i) {
+            if (kindOf[tokenIds[i]] == 0) continue;
+            _tally(tokenIds[i], runs[i], kills[i]);
+        }
+    }
+
+    function _tally(uint256 tokenId, uint32 runs, uint32 kills) internal {
         Stats storage s = stats[tokenId];
-        s.runs += 1;
-        uint256 k = uint256(s.kills) + kills; // saturates: a uint32 tally must never revert a run
+        // saturate: a uint32 tally must never revert a run
+        uint256 r = uint256(s.runs) + runs;
+        s.runs = r > type(uint32).max ? type(uint32).max : uint32(r);
+        uint256 k = uint256(s.kills) + kills;
         s.kills = k > type(uint32).max ? type(uint32).max : uint32(k);
         emit RunRecorded(tokenId, s.runs, s.kills);
     }

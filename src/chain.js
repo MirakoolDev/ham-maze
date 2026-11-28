@@ -26,11 +26,9 @@ const RH_ABI = [
   'function currentDay() view returns (uint256)',
   'function dayInfo(uint256) view returns (uint256 pot, uint256 unclaimed, uint256 settledAt, uint256 entryCount, uint256[3] topToken, uint32[3] topPoints, uint32[3] topTime)',
   'function scores(uint256) view returns (uint64 day, address player, uint32 attempt, uint32 points, uint32 timeMs, uint32 kills, bool completed, bool holder)',
-  'function holderToken() view returns (address)',
-  'function freeRunUsed(uint256,uint256) view returns (bool)',
-  'function playRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps) r, bytes signature, address referrer) payable returns (uint256)',
-  'function playFreeRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps) r, bytes signature, address referrer, uint256 passId) returns (uint256)',
-  'error WrongFee()', 'error BadSignature()', 'error DayClosed()', 'error BadTime()', 'error Paused()', 'error BadAttempt()', 'error NotHolder()',
+  'function playRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps, uint256 pass) r, bytes signature, address referrer) payable returns (uint256)',
+  'function playFreeRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps, uint256 pass) r, bytes signature, address referrer) returns (uint256)',
+  'error WrongFee()', 'error BadSignature()', 'error DayClosed()', 'error BadTime()', 'error Paused()', 'error BadAttempt()', 'error NotPass()',
   'event RunPlayed(uint256 indexed day, address indexed player, uint32 attempt, uint256 tokenId, uint32 points, uint32 boosted, uint32 timeMs, bool paid)',
 ];
 // The repeat-run rule (HamRobinhood): each run after a wallet's first that day keeps fewer points.
@@ -223,39 +221,32 @@ export const chain = {
   },
 
   /**
-   * HamRobinhood: a holder NFT this wallet owns whose free run today is unused, or null. Free runs are per
-   * NFT, so the contract needs its id; this finds one through ERC721Enumerable, and finds none (so the run
-   * is paid) if the holder NFT doesn't support it.
+   * HamRobinhood: the perks this wallet's Ethereum holdings give today (the HAM PFP, the FundingWorks backer
+   * pass), as the referee reads them: { pass, boostBps, skins, guns }. pass !== '0' means today's run is free.
+   * The referee signs the same perks into the run, so this is only for showing them. Null if it can't tell.
    */
-  async freePass() {
-    const k = this.reader();
-    const token = await k.holderToken();
-    if (!this.account || token === ZeroAddress) return null;
-    const nft = new Contract(token, ['function balanceOf(address) view returns (uint256)', 'function tokenOfOwnerByIndex(address,uint256) view returns (uint256)'], k.runner);
+  async perks() {
+    if (!this.account) return null;
     try {
-      const [day, n] = await Promise.all([k.currentDay(), nft.balanceOf(this.account)]);
-      for (let i = 0n; i < n && i < 20n; i++) {
-        const id = await nft.tokenOfOwnerByIndex(this.account, i);
-        if (!(await k.freeRunUsed(day, id))) return id;
-      }
-    } catch {}
-    return null;
+      const res = await fetch(`${API}/api/perks?chain=${CHAIN_KEY}&player=${this.account}`);
+      return res.ok ? await res.json() : null;
+    } catch { return null; }
   },
 
   /** HamRobinhood: what recording a run costs this wallet right now, in wei (0 for a holder's free run). */
   async feeNow() {
-    const [fee, pass] = await Promise.all([this.reader().entryFee(), this.freePass()]);
-    return pass !== null ? 0n : fee;
+    const [fee, perks] = await Promise.all([this.reader().entryFee(), this.perks()]);
+    return perks && perks.pass !== '0' ? 0n : fee;
   },
 
   /** HamRobinhood: pay (or use the free run), record the signed run and mint its Score, all in one call. */
   async playRun(signed) {
     await this.connect();
     const k = new Contract(CHAIN.contract, RH_ABI, this.signer);
-    const r = [signed.points, signed.timeMs, signed.kills, signed.completed, signed.attempt, signed.boostBps ?? 0];
-    const pass = await this.freePass();
+    const pass = BigInt(signed.pass ?? 0);
+    const r = [signed.points, signed.timeMs, signed.kills, signed.completed, signed.attempt, signed.boostBps ?? 0, pass];
     let tx;
-    if (pass !== null) tx = await k.playFreeRun(r, signed.signature, this._referrer(), pass);
+    if (pass !== 0n) tx = await k.playFreeRun(r, signed.signature, this._referrer()); // the referee found a pass with today's free run
     else {
       const value = await this.reader().entryFee();
       await this._checkBalance(value);

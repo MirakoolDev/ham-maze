@@ -45,20 +45,22 @@ contract HamRobinhoodAudit2Test is Test {
             owner, vm.addr(refereeKey), address(treasury), FEE,
             HamRobinhood.GameConfig({mazeSize: 12, cellSize: 7, sentries: 8, sentryHealth: 60, sentryDamage: 20, playerHealth: 100, magSize: 30, loops: 0})
         );
-        pass = new PassNFT();
-        vm.prank(owner);
-        game.setHolderToken(address(pass));
+        pass = new PassNFT(); // stands in for the pass on Ethereum: the referee reads it and signs its key
         vm.deal(alice, 10 ether);
         vm.deal(bob, 10 ether);
         vm.deal(carol, 10 ether);
     }
 
     function _result(address p, uint32 points) internal view returns (HamRobinhood.RunResult memory r, bytes memory sig) {
+        return _result(p, points, 0);
+    }
+
+    function _result(address p, uint32 points, uint256 passKey) internal view returns (HamRobinhood.RunResult memory r, bytes memory sig) {
         uint256 day = game.currentDay();
         uint32 attempt = game.attempts(day, p);
-        r = HamRobinhood.RunResult({points: points, timeMs: 90_000, kills: 2, completed: true, attempt: attempt, boostBps: 0});
+        r = HamRobinhood.RunResult({points: points, timeMs: 90_000, kills: 2, completed: true, attempt: attempt, boostBps: 0, pass: passKey});
         bytes32 h = keccak256(
-            abi.encodePacked("\x19Ethereum Signed Message:\n32", game.runDigest(day, p, attempt, points, 90_000, 2, true, 0))
+            abi.encodePacked("\x19Ethereum Signed Message:\n32", game.runDigest(day, p, attempt, points, 90_000, 2, true, 0, passKey))
         );
         (uint8 v, bytes32 rr, bytes32 s) = vm.sign(refereeKey, h);
         sig = abi.encodePacked(rr, s, v);
@@ -71,9 +73,10 @@ contract HamRobinhoodAudit2Test is Test {
     }
 
     function _free(address p, uint32 points, uint256 passId) internal returns (uint256) {
-        (HamRobinhood.RunResult memory r, bytes memory sig) = _result(p, points);
+        require(pass.ownerOf(passId) == p, "the referee only signs a pass the wallet holds");
+        (HamRobinhood.RunResult memory r, bytes memory sig) = _result(p, points, (uint256(1) << 160) | passId);
         vm.prank(p);
-        return game.playFreeRun(r, sig, address(0), passId);
+        return game.playFreeRun(r, sig, address(0));
     }
 
     function _holderFlag(uint256 id) internal view returns (bool h) {

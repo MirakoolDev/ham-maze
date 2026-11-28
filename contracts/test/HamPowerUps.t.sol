@@ -213,6 +213,36 @@ contract HamPowerUpsTest is Test {
     function test_onlyGameRecordsRuns() public {
         vm.expectRevert(HamPowerUps.NotGame.selector);
         pu.recordRun(alice, 1, true);
+        vm.expectRevert(HamPowerUps.NotGame.selector);
+        pu.recordRuns(new uint256[](0), new uint32[](0), new uint32[](0));
+    }
+
+    function test_keeperPostsRunsFromAnotherChainByGun() public {
+        _open();
+        _buy(alice, 1);
+        uint256 sealedOne = _buy(bob, 1);
+        vm.roll(block.number + 1);
+        _openPack(alice, 1);
+
+        uint256[] memory ids = new uint256[](3);
+        uint32[] memory runs = new uint32[](3);
+        uint32[] memory kills = new uint32[](3);
+        (ids[0], runs[0], kills[0]) = (1, 4, 17);
+        (ids[1], runs[1], kills[1]) = (sealedOne, 2, 9); // still sealed: skipped
+        (ids[2], runs[2], kills[2]) = (999, 1, 1); // never sold: skipped
+        vm.prank(game);
+        pu.recordRuns(ids, runs, kills);
+
+        (uint32 r, uint32 k) = pu.stats(1);
+        assertEq(r, 4);
+        assertEq(k, 17);
+        (r, k) = pu.stats(sealedOne);
+        assertEq(r, 0);
+        assertEq(k, 0);
+
+        vm.prank(game);
+        vm.expectRevert(HamPowerUps.BadCount.selector);
+        pu.recordRuns(ids, new uint32[](1), kills);
     }
 
     function test_severalGamesCanRecordAndOneCanBeRemoved() public {

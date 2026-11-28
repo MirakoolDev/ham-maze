@@ -1,0 +1,91 @@
+// HAM's assets live on Ethereum, the game on Robinhood Chain. This reads what a wallet holds on Ethereum and
+// turns it into the perks the referee signs into a run (HamRobinhood never reads Ethereum itself):
+//   pass     - the pass whose free run today is still unused, as HamRobinhood's key, or 0n (a paid run)
+//   boostBps - the point boost, from the best Perk among the wallet's PFPs (capped at 5000)
+//   skins, guns - what the wallet's PFPs unlock in the game (cosmetic; not signed)
+// What each PFP trait slot and value means is design/pfp/traits.json, the same list the art is made from.
+// GET /api/perks?chain=robinhood&player=0x... returns them, so the lobby can show "free run" before playing.
+//
+// Pass keys: (collection << 160) | id. Collection 1 is the HAM PFP and id its token id. Collection 2 is the
+// FundingWorks backer pass; it can't be transferred, so one pass per wallet and id is the holder's address.
+//
+// Env: ETH_RPC (default a public node), HAM_PFP_ADDRESS, HAM_BACKER_PASS (the FundingWorks pass ERC-721).
+// With neither set, every run is a plain paid run with no boost.
+//
+// Known gap: a PFP deposited in FWA's pool is owned by the pool on Ethereum, so it earns nobody a perk
+// until someone pulls it out. FWA exposes no depositor lookup we've verified.
+import { JsonRpcProvider, Contract, isAddress, getAddress } from 'ethers';
+import TRAITS from '../design/pfp/traits.json' with { type: 'json' };
+
+const slotOf = (game) => TRAITS.slots.find((s) => s.game === game);
+const SKIN = slotOf('skin'), GUN = slotOf('gun'), PERK = slotOf('perk');
+export const PERKS = PERK.values; // value id -> { name, boostBps }
+export const BACKER_BOOST_BPS = 0; // the backer pass gives a free run; its 10% of pots is paid separately
+const MAX_BOOST_BPS = 5000;
+
+const PFP_ABI = ['function holdingsOf(address) view returns (uint256[] ids, bytes traits)'];
+const PASS_ABI = ['function balanceOf(address) view returns (uint256)'];
+const RH_ABI = ['function freeRunUsed(uint256,uint256) view returns (bool)', 'function currentDay() view returns (uint256)'];
+
+export const passKey = (collection, id) => (BigInt(collection) << 160n) | BigInt(id);
+
+let _eth = null;
+function eth() {
+  if (!_eth) _eth = new JsonRpcProvider(process.env.ETH_RPC || 'https://ethereum-rpc.publicnode.com', 1, { staticNetwork: true });
+  return _eth;
+}
+
+/** The wallet's Ethereum holdings: PFPs with traits, and whether it holds a backer pass. */
+export async function holdings(player, provider = eth()) {
+  const pfpAddr = process.env.HAM_PFP_ADDRESS, passAddr = process.env.HAM_BACKER_PASS;
+  const [pfp, backer] = await Promise.all([
+    isAddress(pfpAddr) ? new Contract(pfpAddr, PFP_ABI, provider).holdingsOf(player) : null,
+    isAddress(passAddr) ? new Contract(passAddr, PASS_ABI, provider).balanceOf(player) : 0n,
+  ]);
+  const pfps = [];
+  if (pfp) {
+    const t = typeof pfp.traits === 'string' ? Buffer.from(pfp.traits.slice(2), 'hex') : Buffer.from(pfp.traits);
+    pfp.ids.forEach((id, i) => {
+      const row = t.subarray(i * 8, i * 8 + 8);
+      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.name, perk: row[PERK.slot] });
+    });
+  }
+  return { pfps, backer: BigInt(backer) > 0n };
+}
+
+/**
+ * The perks to sign into today's run for `player`. `game` is HamRobinhood (a Contract on Robinhood), used only to
+ * skip passes whose free run is already spent today.
+ */
+export async function perksFor(player, game, day, provider) {
+  const p = getAddress(player);
+  const h = await holdings(p, provider);
+  let boostBps = h.backer ? BACKER_BOOST_BPS : 0;
+  for (const f of h.pfps) boostBps = Math.max(boostBps, PERKS[f.perk]?.boostBps ?? 0);
+  boostBps = Math.min(boostBps, MAX_BOOST_BPS);
+
+  const candidates = h.pfps.map((f) => passKey(1, f.id)); // every PFP gives one free run a day
+  if (h.backer) candidates.push(passKey(2, BigInt(p)));
+  let pass = 0n;
+  for (const key of candidates.slice(0, 25)) {
+    if (!(await game.freeRunUsed(day, key))) { pass = key; break; }
+  }
+  return { pass, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer };
+}
+
+export default async function handler(req, res) {
+  res.setHeader('access-control-allow-origin', '*');
+  try {
+    const url = new URL(req.url, 'http://x');
+    const { CHAINS } = await import('../src/config.js');
+    const { contractFor } = await import('./referee.js');
+    const c = CHAINS[url.searchParams.get('chain')], player = url.searchParams.get('player');
+    if (!c || c.flow !== 'robinhood') return res.status(400).json({ error: 'Unknown chain' });
+    if (!isAddress(player)) return res.status(400).json({ error: 'Bad player' });
+    const game = new Contract(contractFor(url.searchParams.get('chain')), RH_ABI, new JsonRpcProvider(c.rpc, c.id, { staticNetwork: true }));
+    const out = await perksFor(player, game, await game.currentDay());
+    res.status(200).json({ ...out, pass: out.pass.toString() });
+  } catch (e) {
+    res.status(500).json({ error: e.shortMessage || e.message || 'Perks error' });
+  }
+}

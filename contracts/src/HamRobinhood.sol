@@ -1,18 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.26;
 
-interface IBalanceOf {
-    function balanceOf(address account) external view returns (uint256);
-}
-
-interface IOwnerOf {
-    function ownerOf(uint256 tokenId) external view returns (address);
-}
-
-interface IHamPowerUps {
-    function recordRun(address player, uint32 kills, bool completed) external;
-}
-
 interface IHamPoints {
     function mint(address to, uint256 amount) external;
 }
@@ -44,6 +32,13 @@ interface IHamScoreArt {
 /// so a pending sale either lands first (the buyer now owns it and only the buyer can claim) or
 /// reverts cleanly (the token is frozen, the transfer fails, the buyer's money never leaves their
 /// wallet) - there is no path to double-dip.
+///
+/// Assets live on Ethereum, the game lives here. The HAM PFP, the FundingWorks backer pass and the
+/// Power-Ups are Ethereum NFTs; this contract never reads them. The referee reads them on Ethereum when
+/// it signs a run and signs the result into it: `boostBps` (the holder's point boost) and `pass` (the
+/// pass whose free run this is). So a perk follows whoever holds the asset on Ethereum when the run is
+/// signed, and nobody has to bridge anything. The trade-off is trust: the referee already signs every
+/// score, and now also vouches for what a wallet holds.
 contract HamRobinhood {
     // ── Constants ───────────────────────────────────────────────────────────────
     uint256 public constant BPS = 10_000;
@@ -64,8 +59,7 @@ contract HamRobinhood {
     uint256 public constant CLAIM_DELAY = 10 minutes; // claimIntent -> claimFinalize
     uint256 public constant CLAIM_WINDOW = 7 days; // from claimIntent, not from settle
     uint256 public constant MAX_ENTRY_FEE = 1 ether;
-    bytes32 public constant RUN_TAG = keccak256("HAM_ROBINHOOD_V1");
-    uint256 public constant MAX_BOOSTERS = 4;
+    bytes32 public constant RUN_TAG = keccak256("HAM_ROBINHOOD_V2");
     uint256 public constant MAX_BOOST_BPS = 5000;
     uint32 public constant MAX_RUN_POINTS = 100_000; // well above the best possible run (~40k); caps what any key can sign
     uint256 public constant STREAK_STEP_BPS = 1000; // HAM Points bonus per day in a row after the first
@@ -106,13 +100,7 @@ contract HamRobinhood {
         uint32 timeMs;
         uint32 kills;
         bool completed; // reached the monolith, vs. a partial run that still scores on death
-        bool holder; // held the holder NFT when it was played: decides the holder prize bonus at settle
-    }
-
-    struct Booster {
-        address token;
-        uint96 minBalance;
-        uint16 bps;
+        bool holder; // a pass's free run: decides the holder prize bonus at settle
     }
 
     /// @notice What the referee signs off on for one run. Bundled into a struct so `playRun`
@@ -120,7 +108,11 @@ contract HamRobinhood {
     /// What the referee signs. `attempt` is the referee's count of runs it has signed for this
     /// wallet today (0 = the first), not the number submitted, so playing several runs and
     /// submitting only the best still pays the repeat-run cut for each one played. `boostBps` is
-    /// the booster bonus the referee read for this wallet when it signed, from `boostOf`.
+    /// the holder boost the referee read on Ethereum for this wallet when it signed. `pass` is the
+    /// Ethereum pass the referee found this wallet holding for a free run, or 0 for a paid run. The
+    /// key is `collection << 160 | id`: collection 1 is the HAM PFP (id = token id), 2 the
+    /// FundingWorks backer pass (it can't be transferred, so id = the holder's address). One free
+    /// run per pass per day, whichever wallet holds it.
     struct RunResult {
         uint32 points;
         uint32 timeMs;
@@ -128,6 +120,7 @@ contract HamRobinhood {
         bool completed;
         uint32 attempt;
         uint16 boostBps;
+        uint256 pass;
     }
 
     // ── State ───────────────────────────────────────────────────────────────────
@@ -138,8 +131,6 @@ contract HamRobinhood {
     uint256 public pendingRefereeAt; // when pendingReferee can take over
     address public treasury; // may route to a buyback vault for an existing token; this contract mints none
     address public backers; // where the backers' 10% goes (a payout splitter for the campaign); starts as the treasury
-    address public holderToken;
-    address public powerUp; // optional: HamPowerUps, notified after each run
     address public hamPoints; // optional: HamPoints, which mints one HAM Point per ranked point
     address public scoreArt; // optional: HamScoreArt, which draws each Score from its run
     bool public scoreArtLocked; // once set, the renderer can never be swapped
@@ -156,8 +147,7 @@ contract HamRobinhood {
     // HAM Points, never ranked points, so it can't move anyone up the pot.
     mapping(address => uint32) public lastFinishDay;
     mapping(address => uint32) public streakDays;
-    mapping(uint256 => mapping(uint256 => bool)) public freeRunUsed; // day => holder NFT id => used: one free run per pass per day, whoever holds it
-    Booster[] internal _boosters;
+    mapping(uint256 => mapping(uint256 => bool)) public freeRunUsed; // day => pass key => used: one free run per pass per day, whoever holds it
 
     // prizes are owed to a tokenId, paid to whoever owns it at claimFinalize time
     mapping(uint256 => uint256) public prizeOf; // tokenId => claimable amount
@@ -191,11 +181,9 @@ contract HamRobinhood {
     event RunPlayed(uint256 indexed day, address indexed player, uint32 attempt, uint256 tokenId, uint32 points, uint32 boosted, uint32 timeMs, bool paid);
     event StreakSet(address indexed player, uint256 indexed day, uint32 streakDays);
     event CrewBonusUnlocked(uint256 indexed day, address indexed referrer, uint32 crewSize);
-    event PowerUpSet(address powerUp);
     event HamPointsSet(address hamPoints);
     event ScoreArtSet(address scoreArt);
     event ScoreArtLocked();
-    event BoostersSet(Booster[] boosters);
     event PotSeeded(uint256 indexed day, address indexed from, uint256 amount);
     event DaySettled(uint256 indexed day, uint256[3] topToken, uint256[3] prize, uint256 treasury, uint256 rollover);
     event ClaimIntent(uint256 indexed tokenId, address indexed holder, uint256 readyAt);
@@ -213,7 +201,6 @@ contract HamRobinhood {
     event BackersSet(address backers);
     event BackersEndSet(uint256 day);
     event BackersPaid(uint256 indexed day, uint256 amount);
-    event HolderTokenSet(address token);
     event PausedSet(bool paused);
     event OwnershipTransferStarted(address indexed from, address indexed to);
     event OwnershipTransferred(address indexed from, address indexed to);
@@ -246,7 +233,6 @@ contract HamRobinhood {
     error BadBackersEnd();
     error FeeTooHigh();
     error TransferFailed();
-    error BadBooster();
     error NotTokenOwner();
     error NotAuthorized();
     error NoSuchToken();
@@ -254,7 +240,7 @@ contract HamRobinhood {
     error ArtLocked();
     error NotERC721Receiver();
     error NoCode();
-    error NotHolder();
+    error NotPass();
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -321,30 +307,6 @@ contract HamRobinhood {
         return (d.pot, d.unclaimed, d.settledAt, d.entries, d.topToken, d.topPoints, d.topTime);
     }
 
-    function boosters() external view returns (Booster[] memory) {
-        return _boosters;
-    }
-
-    function boostOf(address player) public view returns (uint256 bps) {
-        for (uint256 i; i < _boosters.length; ++i) {
-            Booster memory b = _boosters[i];
-            try IBalanceOf(b.token).balanceOf(player) returns (uint256 bal) {
-                if (bal >= b.minBalance && bal > 0) bps += b.bps;
-            } catch {}
-        }
-        if (bps > MAX_BOOST_BPS) bps = MAX_BOOST_BPS;
-    }
-
-    function isHolder(address player) public view returns (bool) {
-        address token = holderToken;
-        if (token == address(0)) return false;
-        try IBalanceOf(token).balanceOf(player) returns (uint256 bal) {
-            return bal > 0;
-        } catch {
-            return false;
-        }
-    }
-
     function isFrozen(uint256 tokenId) public view returns (bool) {
         return claimIntentAt[tokenId] != 0 && !claimed[tokenId]; // only between intent and payout
     }
@@ -357,14 +319,15 @@ contract HamRobinhood {
         uint32 timeMs,
         uint32 kills,
         bool completed,
-        uint16 boostBps
+        uint16 boostBps,
+        uint256 pass
     ) public view returns (bytes32) {
-        return keccak256(abi.encode(RUN_TAG, block.chainid, address(this), day, player, attempt, points, timeMs, kills, completed, boostBps));
+        return keccak256(abi.encode(RUN_TAG, block.chainid, address(this), day, player, attempt, points, timeMs, kills, completed, boostBps, pass));
     }
 
     // ── Playing: one signed call pays and records the result ──────────────────────
     /// @notice Play today's maze, then call this once with the referee's signature over the
-    /// result, paying `entryFee`. (A holder NFT's daily free run is `playFreeRun`.)
+    /// result, paying `entryFee`. (A pass's daily free run is `playFreeRun`.)
     /// Mints a HamScore NFT for the run either way, win or lose: `r.completed` marks whether the
     /// monolith was reached, but a partial run with `r.points > 0` still scores and still ranks.
     /// `referrer` is recorded on your first call ever. The result fields are bundled into `r`
@@ -376,23 +339,25 @@ contract HamRobinhood {
         returns (uint256 tokenId)
     {
         if (msg.value != entryFee) revert WrongFee();
+        if (r.pass != 0) revert NotPass(); // a free run's signature can't be spent as a paid run
         uint256 day = currentDay();
         _days[day].pot += uint128(msg.value);
         tokenId = _play(day, r, signature, referrer, true);
     }
 
-    /// @notice A holder's free run: one per holder NFT per day, whichever wallet holds it, so
-    /// passing one NFT between wallets doesn't hand out extra free runs. Send no ETH.
-    function playFreeRun(RunResult calldata r, bytes calldata signature, address referrer, uint256 passId)
+    /// @notice A holder's free run: one per pass per day, whichever wallet holds it, so passing one
+    /// pass between wallets doesn't hand out extra free runs. The referee signs `r.pass` only after
+    /// reading on Ethereum that this wallet holds it. Send no ETH.
+    function playFreeRun(RunResult calldata r, bytes calldata signature, address referrer)
         external
         whenNotPaused
         returns (uint256 tokenId)
     {
         uint256 day = currentDay();
-        address token = holderToken;
-        if (token == address(0) || IOwnerOf(token).ownerOf(passId) != msg.sender) revert NotHolder();
-        if (freeRunUsed[day][passId]) revert WrongFee();
-        freeRunUsed[day][passId] = true;
+        uint256 pass = r.pass;
+        if (pass == 0) revert NotPass();
+        if (freeRunUsed[day][pass]) revert WrongFee();
+        freeRunUsed[day][pass] = true;
         tokenId = _play(day, r, signature, referrer, false);
     }
 
@@ -416,7 +381,7 @@ contract HamRobinhood {
         if (boosted == 0) revert BadTime();
         tokenId = _mintScore(day, msg.sender, attempt, boosted, r, !paid);
         _rank(_days[day], tokenId, boosted, r.timeMs);
-        _notifyRun(msg.sender, r.kills, r.completed, boosted, _streak(day, r.completed));
+        _notifyRun(msg.sender, boosted, _streak(day, r.completed));
 
         emit RunPlayed(day, msg.sender, attempt, tokenId, r.points, boosted, r.timeMs, paid);
     }
@@ -432,12 +397,10 @@ contract HamRobinhood {
         if (size == CREW_SIZE) emit CrewBonusUnlocked(day, ref, size);
     }
 
-    /// @dev Tells the power-up NFT about the run and mints its HAM Points. Best-effort: a missing
-    /// or reverting contract never blocks a run.
-    function _notifyRun(address player, uint32 kills, bool completed, uint32 ranked, uint256 streakBps) internal {
-        address p = powerUp;
-        if (p != address(0)) try IHamPowerUps(p).recordRun(player, kills, completed) {} catch {}
-        p = hamPoints;
+    /// @dev Mints the run's HAM Points. Best-effort: a missing or reverting contract never blocks a run.
+    /// (Power-Up kill tallies are on Ethereum now; the referee's keeper posts them there in batches.)
+    function _notifyRun(address player, uint32 ranked, uint256 streakBps) internal {
+        address p = hamPoints;
         if (p != address(0)) try IHamPoints(p).mint(player, uint256(ranked) * (BPS + streakBps) * 1e18 / BPS) {} catch {}
     }
 
@@ -475,7 +438,7 @@ contract HamRobinhood {
     }
 
     function _verifySignature(uint256 day, RunResult calldata r, bytes calldata signature) internal view {
-        bytes32 digest = runDigest(day, msg.sender, r.attempt, r.points, r.timeMs, r.kills, r.completed, r.boostBps);
+        bytes32 digest = runDigest(day, msg.sender, r.attempt, r.points, r.timeMs, r.kills, r.completed, r.boostBps, r.pass);
         if (_recover(_ethSigned(digest), signature) != referee) revert BadSignature();
     }
 
@@ -815,20 +778,6 @@ contract HamRobinhood {
         emit BackersEndSet(day);
     }
 
-    function setHolderToken(address token) external onlyOwner {
-        _needsCode(token);
-        holderToken = token;
-        emit HolderTokenSet(token);
-    }
-
-    /// @notice The power-up NFT to notify after each run (kills, whether the maze was completed).
-    /// Zero turns the notification off; a reverting power-up contract never blocks a run either way.
-    function setPowerUp(address powerUp_) external onlyOwner {
-        _needsCode(powerUp_);
-        powerUp = powerUp_;
-        emit PowerUpSet(powerUp_);
-    }
-
     /// @notice HAM Points, minted after each run at one point per ranked point. Zero turns it off.
     function setHamPoints(address hamPoints_) external onlyOwner {
         _needsCode(hamPoints_);
@@ -848,16 +797,6 @@ contract HamRobinhood {
         if (scoreArt == address(0)) revert ZeroAddress();
         scoreArtLocked = true;
         emit ScoreArtLocked();
-    }
-
-    function setBoosters(Booster[] calldata list) external onlyOwner {
-        if (list.length > MAX_BOOSTERS) revert BadBooster();
-        delete _boosters;
-        for (uint256 i; i < list.length; ++i) {
-            if (list[i].token.code.length == 0 || list[i].bps == 0 || list[i].bps > MAX_BOOST_BPS) revert BadBooster();
-            _boosters.push(list[i]);
-        }
-        emit BoostersSet(list);
     }
 
     function setPaused(bool paused_) external onlyOwner {
@@ -900,7 +839,7 @@ contract HamRobinhood {
             timeMs: r.timeMs,
             kills: r.kills,
             completed: r.completed,
-            holder: holder // only a pass's free run: one per pass per day, by the wallet holding it then
+            holder: holder // only a pass's free run: one per pass per day, by the wallet holding it when signed
         });
         _owner[tokenId] = player;
         _balance[player] += 1;

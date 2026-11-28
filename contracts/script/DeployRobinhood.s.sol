@@ -13,8 +13,9 @@ import {HamPoints} from "../src/HamPoints.sol";
 /// Env: HAM_OWNER (must be the broadcasting account, so it can wire things up), HAM_REFEREE,
 /// HAM_TREASURY, HAM_ENTRY_FEE (wei, default 0.0003 ether)
 ///
-/// Afterwards, from the owner: setBackers(<the FundingWorks payout address>), then the art
-/// (script/DeployArt.s.sol). Lock HamPoints' minters (lockMinters) once no other game will mint.
+/// Afterwards, from the owner: setBackers(<the FundingWorks payout address>), then the Score art
+/// (script/DeployArt.s.sol). The PFP, the backer pass and the Power-Ups are on Ethereum
+/// (script/DeployEthereum.s.sol); this contract never reads them, the referee does. Lock HamPoints' minters (lockMinters) once no other game will mint.
 contract DeployRobinhood is Script {
     /// 2027-06-05 UTC, as a day number (unix time / 1 day). The FundingWorks mint closes on
     /// 2026-12-05; backers are paid from every pot for the six months after that. The first day

@@ -56,10 +56,18 @@ contract HamRobinhoodAuditTest is Test {
         view
         returns (HamRobinhood.RunResult memory r, bytes memory sig)
     {
+        return result(p, attempt, points, boost, 0);
+    }
+
+    function result(address p, uint32 attempt, uint32 points, uint16 boost, uint256 pass)
+        internal
+        view
+        returns (HamRobinhood.RunResult memory r, bytes memory sig)
+    {
         uint256 day = game.currentDay();
-        r = HamRobinhood.RunResult({points: points, timeMs: 90_000, kills: 2, completed: true, attempt: attempt, boostBps: boost});
+        r = HamRobinhood.RunResult({points: points, timeMs: 90_000, kills: 2, completed: true, attempt: attempt, boostBps: boost, pass: pass});
         bytes32 h = keccak256(
-            abi.encodePacked("\x19Ethereum Signed Message:\n32", game.runDigest(day, p, attempt, points, 90_000, 2, true, boost))
+            abi.encodePacked("\x19Ethereum Signed Message:\n32", game.runDigest(day, p, attempt, points, 90_000, 2, true, boost, pass))
         );
         (uint8 v, bytes32 rr, bytes32 s) = vm.sign(refereeKey, h);
         sig = abi.encodePacked(rr, s, v);
@@ -117,26 +125,22 @@ contract HamRobinhoodAuditTest is Test {
 
     // ── 2 (medium): one holder NFT, many free runs ─────────────────────────────
     function test_2_onePassGivesOneFreeRunPerDayWhoeverHoldsIt() public {
-        PassNFT pass = new PassNFT();
-        vm.prank(owner);
-        game.setHolderToken(address(pass));
-        uint256 id = pass.mint(alice);
-
-        (HamRobinhood.RunResult memory r, bytes memory sig) = result(alice, 0, 5000, 0);
+        uint256 key = (uint256(1) << 160) | 3; // the pass now lives on Ethereum; the referee signs its key
+        (HamRobinhood.RunResult memory r, bytes memory sig) = result(alice, 0, 5000, 0, key);
         vm.prank(alice);
-        game.playFreeRun(r, sig, address(0), id);
+        game.playFreeRun(r, sig, address(0));
 
-        pass.move(bob, id);
-        (r, sig) = result(bob, 0, 5000, 0);
+        // the pass moved to bob on Ethereum and the referee signs his run: still used for today
+        (r, sig) = result(bob, 0, 5000, 0, key);
         vm.prank(bob);
         vm.expectRevert(HamRobinhood.WrongFee.selector);
-        game.playFreeRun(r, sig, address(0), id);
+        game.playFreeRun(r, sig, address(0));
 
-        // someone else's pass doesn't work either
-        uint256 other = pass.mint(mallory);
+        // a pass the referee didn't sign for bob doesn't work either
+        r.pass = (uint256(1) << 160) | 4;
         vm.prank(bob);
-        vm.expectRevert(HamRobinhood.NotHolder.selector);
-        game.playFreeRun(r, sig, address(0), other);
+        vm.expectRevert(HamRobinhood.BadSignature.selector);
+        game.playFreeRun(r, sig, address(0));
     }
 
     function test_2_boostIsWhatTheRefereeSigned() public {
@@ -173,22 +177,14 @@ contract HamRobinhoodAuditTest is Test {
 
     // ── 4 (low): holder bonus judged at settle ─────────────────────────────────
     function test_4_holderBonusFollowsHoldingAtPlayTime() public {
-        PassNFT pass = new PassNFT();
-        vm.prank(owner);
-        game.setHolderToken(address(pass));
-        uint256 id = play(alice, 5000); // not a holder when she played
-        pass.mint(alice); // ...but is one by settle
+        uint256 id = play(alice, 5000); // a paid run: no pass signed, so no holder bonus at settle
         settleToday();
         assertEq(game.prizeOf(id), FEE * 4000 / 10_000, "no holder bonus");
     }
 
     // ── 5 (low): dust made a paid run revert ───────────────────────────────────
     function test_5_holderCanStillPayForARun() public {
-        PassNFT pass = new PassNFT();
-        vm.prank(owner);
-        game.setHolderToken(address(pass));
-        pass.mint(alice);
-        play(alice, 5000); // a paid run, though she holds a pass with an unused free run
+        play(alice, 5000); // a paid run, though she may hold a pass with an unused free run
         assertEq(_pot(game.currentDay()), FEE);
     }
 
@@ -250,14 +246,6 @@ contract HamRobinhoodAuditTest is Test {
         vm.startPrank(owner);
         vm.expectRevert(HamRobinhood.NoCode.selector);
         game.setHamPoints(address(0xdEaD));
-        vm.expectRevert(HamRobinhood.NoCode.selector);
-        game.setPowerUp(address(0xdEaD));
-        vm.expectRevert(HamRobinhood.NoCode.selector);
-        game.setHolderToken(address(0xdEaD));
-        HamRobinhood.Booster[] memory b = new HamRobinhood.Booster[](1);
-        b[0] = HamRobinhood.Booster({token: address(0xdEaD), minBalance: 1, bps: 1000});
-        vm.expectRevert(HamRobinhood.BadBooster.selector);
-        game.setBoosters(b);
         game.setHamPoints(address(0)); // zero still turns a hook off
         vm.stopPrank();
     }
