@@ -11,3 +11,7 @@ contracts/broadcast/
 design/rivals.html
 design/trailer/out/
 design/trailer/trailer.bundle.js
+
+# HAM PFP: generated traits, metadata and renders (regenerate with design/pfp/generate.mjs)
+design/pfp/out/
+design/pfp/renders/
