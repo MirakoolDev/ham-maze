@@ -29,6 +29,11 @@ The order of the 8 traits is fixed by the contract:
 Every PFP also gives one free run a day. Her pose and the camera never change, so anything fitted to her once fits
 all 1,024. Assets to swap between us (stickers, stamps, models) go in `design/pfp/assets/`.
 
+**Stickers and stamps** (`assets/face-*.png`, `assets/perk-*.png`, transparent, 2x) come from `node design/pfp/stickers.mjs`.
+In Blender: File > Import > Images as Planes, set the plane's material to Emission or Unlit so lighting doesn't
+grey it, put it just in front of her face (a sticker) or on the frame's bottom strip (a stamp), and move it into its
+collection (`Face/Band-aid`, `Perk/+15% points`). For Blush strokes, duplicate and mirror the plane for the other cheek.
+
 ## Steps
 
 1. **Fill in `traits.json`.** Replace the TBD values, set the weights. A higher weight means more common. A value named

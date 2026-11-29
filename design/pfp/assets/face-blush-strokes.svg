@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="600" height="300"><defs><filter id="s" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#b0466a" flood-opacity="0.14"/></filter></defs>
+    <g filter="url(#s)">
+      <path d="M90 180 C170 130 240 205 320 160 S450 120 515 160" fill="none" stroke="#f592ad" stroke-width="58" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 4)"/>
+  <path d="M90 180 C170 130 240 205 320 160 S450 120 515 160" fill="none" stroke="#ffb6c8" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M90 180 C170 130 240 205 320 160 S450 120 515 160" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="9.28" stroke-linecap="round" transform="translate(0 -12.76)"/>
+      <path d="M150 118 C215 92 265 130 330 104" fill="none" stroke="#e66d93" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 4)"/>
+  <path d="M150 118 C215 92 265 130 330 104" fill="none" stroke="#ff8fb0" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M150 118 C215 92 265 130 330 104" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="4.16" stroke-linecap="round" transform="translate(0 -5.72)"/>
+      <path d="M120 182 C190 145 250 205 330 168" fill="none" stroke="#ff5e8e" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="470" cy="110" r="9" fill="#ff7a2e"/><circle cx="505" cy="228" r="6" fill="#5fd0ff"/>
+    </g></svg>
