@@ -69,6 +69,48 @@ const STICKERS = {
     </g>`],
 };
 
+// Face shapes 2 and 3: whole-face layouts in her portrait's framing (the camera never moves), drawn as glowing
+// tubes like the first Shapes render. Coordinates are her render at 429 x 465; the landmarks they keep off:
+const EYES = [[180, 229, 24, 12], [277, 236, 24, 12]];          // eye glows (centre, half width, half height)
+const NOSE = [228, 284, 30, 20], MOUTH = [226, 333, 40, 12];    // nose tip and nostrils, lips
+const lighten = (hex, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + 255 * t).toString(16).padStart(2, '0')).join('');
+// a glowing tube: a soft halo, the colour, and a pale core along it
+const tube = (d, w, c, core = 0.55) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w * 1.9}" stroke-linecap="round" stroke-linejoin="round" opacity=".35" filter="url(#glow)"/>
+  <path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="${d}" fill="none" stroke="${lighten(c, core)}" stroke-width="${w * 0.42}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const node = (x, y, r, c, inner) => `<circle cx="${x}" cy="${y}" r="${r * 1.7}" fill="${c}" opacity=".35" filter="url(#glow)"/><circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>${inner ? `<circle cx="${x}" cy="${y}" r="${r * 0.5}" fill="${inner}"/>` : `<circle cx="${x - r * 0.25}" cy="${y - r * 0.25}" r="${r * 0.4}" fill="${lighten(c, 0.6)}"/>`}`;
+const C = { blue: '#8ea4ff', deep: '#4f6bff', pink: '#ff6fa3', coral: '#ff8a72', orange: '#ffa24a', mint: '#62e0a4', lilac: '#c4b2ff', cream: '#ffd9b8', cyan: '#62d4ff', white: '#ffffff' };
+const FACE = (body) => [858, 930, `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2"/></filter></defs><g transform="scale(2)">${body}</g>`];
+
+// Shapes 2, "loops": a looped stroke on the right of the forehead, two slashes on the left, a ring with a tail by her
+// left temple, a short bar down the bridge of the nose, three waves on the right cheek, arcs by the left jaw
+STICKERS['face-shapes-2'] = FACE(`
+  ${tube('M258 186 L258 142 C258 126 292 124 293 141 C294 156 272 160 264 159 C286 157 305 166 300 180 C296 192 276 191 270 182', 8, C.blue)}
+  ${node(258, 186, 5, C.white, C.deep)}${node(304, 172, 4.5, C.deep, C.white)}
+  ${tube('M152 184 L170 156', 8, C.lilac)}${tube('M176 184 L194 156', 8, C.orange)}
+  ${node(170, 156, 4, C.white, C.orange)}${node(206, 176, 3, C.pink)}
+  ${tube('M74 196 L96 196', 3, C.white, 0.2)}${node(106, 196, 7, C.blue, C.white)}
+  ${tube('M228 246 L228 262', 7, C.mint)}${node(228, 238, 3.2, C.mint)}
+  ${tube('M262 270 C272 262 282 278 294 270 S312 262 316 268', 7, C.pink)}
+  ${tube('M266 284 C276 276 286 292 298 284 S312 278 314 282', 7, C.orange)}
+  ${tube('M270 298 C280 290 290 306 302 298', 6, C.blue)}${node(308, 300, 3, C.deep, C.white)}
+  ${tube('M128 300 Q137 307 128 314', 2.6, C.white, 0.2)}${tube('M128 316 Q137 323 128 330', 2.6, C.white, 0.2)}${tube('M128 332 Q137 339 128 346', 2.6, C.white, 0.2)}
+  ${node(292, 322, 2.6, C.cyan)}`);
+
+// Shapes 3, "paint": a brush stripe under her left eye, a row of nodes across the forehead, an open ring at her
+// right temple, three drops under her right eye, a bar with dot ends on the chin, dashes beside her head
+STICKERS['face-shapes-3'] = FACE(`
+  ${tube('M140 266 C156 259 176 262 196 257', 10, C.coral, 0.45)}${tube('M146 280 C160 276 174 278 188 274', 5, C.pink)}
+  ${tube('M150 263 L176 261', 2.2, C.white, 0)}
+  ${tube('M186 146 L270 146', 5, C.cyan)}${node(186, 146, 6, C.white, C.orange)}${node(228, 146, 5, C.cyan, C.white)}${node(270, 146, 6, C.white, C.deep)}
+  ${tube('M228 128 L228 136', 3, C.white, 0.2)}
+  ${tube('M318 186 A13 13 0 1 1 305 199', 6, C.lilac)}${node(318, 199, 3.4, C.pink)}
+  ${node(288, 262, 3.4, C.orange)}${node(297, 272, 3, C.pink)}${node(306, 282, 2.6, C.cyan)}
+  ${tube('M226 362 L226 380', 6, C.mint)}${node(226, 356, 3.6, C.white, C.mint)}${node(226, 387, 3.6, C.white, C.mint)}
+  ${tube('M342 176 L350 162', 4, C.white, 0.2)}${tube('M352 186 L362 168', 4, C.cream)}
+  ${tube('M150 198 L170 198', 2.6, C.white, 0.2)}${tube('M154 205 L166 205', 2.6, C.white, 0.2)}
+  ${node(250, 306, 2.6, C.blue)}`);
+
 // Perk stamps: a round enamel badge for the polaroid's bottom strip
 const TIERS = [
   ['perk-5', '+5%', '#6cc6be', '#3f9d96'],

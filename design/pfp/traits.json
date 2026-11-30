@@ -34,10 +34,12 @@
    { "name": "Cap", "weight": 40 }
   ] },
   { "slot": 5, "trait": "Face", "game": null, "values": [
-   { "name": "None", "weight": 45 },
-   { "name": "Band-aid", "weight": 25 },
-   { "name": "Blush strokes", "weight": 20 },
-   { "name": "Shapes", "weight": 10 }
+   { "name": "None", "weight": 40 },
+   { "name": "Band-aid", "weight": 24 },
+   { "name": "Blush strokes", "weight": 18 },
+   { "name": "Shapes", "weight": 6 },
+   { "name": "Shapes 2", "weight": 6 },
+   { "name": "Shapes 3", "weight": 6 }
   ] },
   { "slot": 6, "trait": "Glow", "game": null, "values": [
    { "name": "Cyan", "weight": 22 },

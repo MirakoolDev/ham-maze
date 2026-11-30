@@ -33,6 +33,8 @@ all 1,024. Assets to swap between us (stickers, stamps, models) go in `design/pf
 In Blender: File > Import > Images as Planes, set the plane's material to Emission or Unlit so lighting doesn't
 grey it, put it just in front of her face (a sticker) or on the frame's bottom strip (a stamp), and move it into its
 collection (`Face/Band-aid`, `Perk/+15% points`). For Blush strokes, duplicate and mirror the plane for the other cheek.
+`face-shapes-2.png` and `face-shapes-3.png` are whole-face layouts drawn in her portrait's framing, kept off her eyes,
+nose and mouth: one plane each, just in front of her face, scaled in camera view until the layout sits on her face.
 
 ## Steps
 
