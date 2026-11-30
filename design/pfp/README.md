@@ -19,7 +19,7 @@ The order of the 8 traits is fixed by the contract:
 |---|---|---|---|
 | 0 | Room | backdrop material (the site's two-colour gradients, colours in `traits.json`) | looks only |
 | 1 | Outfit | her body material, one per lobby skin | unlocks that skin |
-| 2 | Back | a rifle behind her (K-7, Blinker, Frost; models in `assets/guns/`), collections | unlocks that gun |
+| 2 | Back | a rifle behind her (K-7, Blinker; models in `assets/guns/`), collections | unlocks that gun |
 | 3 | Hair | hair material (Bald: a fully transparent material) | looks only |
 | 4 | Headwear | meshes fitted once to her head, collections | looks only |
 | 5 | Face | 2D stickers on planes in front of the face, collections | looks only |

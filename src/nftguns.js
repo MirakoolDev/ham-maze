@@ -23,7 +23,7 @@ export const NFT_GUNS = {
     act: { every: 0.32, kick: 0.7, reload: 'shake', reloadT: 1.1 } },
   frost: { name: 'Freeze', kind: 'pistol', device: true, body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0,
     act: { every: 1.0, kick: 0.5, reload: 'self', reloadT: 1.3 } },
-  // the Frost dart rifle: Freeze's old body, back as its own rifle (a PFP's Back trait unlocks it)
+  // the Frost dart rifle: Freeze's old body, back as its own rifle (for its own NFT collection later)
   frostrifle: { name: 'Frost', kind: 'rifle', body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0.42,
     act: { every: 0.24, kick: 0.7, reload: 'rifle' } },
   pulse: { name: 'Pulse', kind: 'pistol', body: ['#fbf8ff', '#ddd2fb', '#9e90d6'], metal: ['#f6f3ff', '#d4ccf2', '#8f86c0'], grip: ['#f4efff', '#bfb0f0', '#7d6fbd'], accent: '#b58cff', glow: '#cdb0ff', barrel: 0.06,
