@@ -24,7 +24,7 @@ const SKIN = slotOf('skin'), GUN = slotOf('gun'), PERK = slotOf('perk');
 export const PERKS = PERK.values; // value id -> { name, boostBps }
 export const BACKER_BOOST_BPS = 0; // the backer pass gives a free run; its 10% of pots is paid separately
 const MAX_BOOST_BPS = 5000;
-const ROW = TRAITS.slots.length; // bytes per PFP in HamPfp.holdingsOf (9)
+const ROW = 12; // bytes per PFP in HamPfp.holdingsOf (HamPfp.ROW)
 
 const PFP_ABI = ['function holdingsOf(address) view returns (uint256[] ids, bytes traits)'];
 const PASS_ABI = ['function balanceOf(address) view returns (uint256)'];

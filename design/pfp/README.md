@@ -7,7 +7,7 @@ You render; the scripts here handle the traits, the on-chain table and the metad
 
 | File | What it is | Who edits it |
 |---|---|---|
-| `traits.json` | The trait list: 8 traits, their values, and how common each is (`weight`) | You (with me) |
+| `traits.json` | The trait list: up to 12 traits, their values, and how common each is (`weight`) | You (with me) |
 | `generate.mjs` | Picks every polaroid's traits, writes the on-chain table and later the metadata | Nobody, just run it |
 | `render_ham.py` | Renders every polaroid in Blender from those picks | Nobody, just run it |
 | `out/` | What `generate.mjs` writes: `rows.json`, `traits.bin`, `summary.txt`, `metadata/` | Generated |
