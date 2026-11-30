@@ -1,60 +1,101 @@
 {
- "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. Hair, Headwear, Face and Glow names are placeholders. exclude: pairs like [\"Headwear:Cap\", \"Face:Visor\"] that must never appear together. In Blender, a value is a collection and/or a material named \"Trait/Value\" (see render_ham.py); \"None\" needs neither.",
+ "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. In Blender (see render_ham.py): each trait is a collection named after it (or \"collection\"), holding an object or sub-collection per value named after it (or \"blender\"); swap \"slots\" means the value is a material slot named with the colour on every mesh that has them. exclude: pairs like [\"Hair:Cap\", \"Headwear:Blue glasses\"] that must never appear together. Names are placeholders.",
  "supply": 1024,
  "slots": [
-  { "slot": 0, "trait": "Room", "game": "room", "values": [
-   { "name": "Red Room", "weight": 20, "top": "#d24a37", "bottom": "#8d2119" },
-   { "name": "Dusk", "weight": 22, "top": "#7c9fd9", "bottom": "#f4d0bb" },
-   { "name": "Pool", "weight": 22, "top": "#58b8b0", "bottom": "#d7efe9" },
-   { "name": "Iris", "weight": 20, "top": "#9985de", "bottom": "#f3d1e4" },
-   { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" }
-  ] },
-  { "slot": 1, "trait": "Outfit", "game": "skin", "values": [
-   { "name": "Blue glow", "weight": 30, "unlocks": "rim" },
-   { "name": "Pearl", "weight": 25, "unlocks": "pearl" },
-   { "name": "Pink glass", "weight": 25, "unlocks": "pink" },
-   { "name": "Frost glass", "weight": 12, "unlocks": "frost" },
-   { "name": "Season 1", "weight": 8, "unlocks": "season" }
-  ] },
-  { "slot": 2, "trait": "Back", "game": "gun", "values": [
-   { "name": "None", "weight": 45 },
-   { "name": "K-7", "weight": 40, "unlocks": "k7", "effect": "double ammo (K-7 is everyone's standard rifle; holding this PFP doubles its bullets). Not wired into the game yet." },
-   { "name": "Blinker", "weight": 15, "unlocks": "blinker" }
-  ] },
-  { "slot": 3, "trait": "Hair", "game": null, "values": [
-   { "name": "Black", "weight": 25 },
-   { "name": "Platinum", "weight": 20 },
-   { "name": "Pink", "weight": 18 },
-   { "name": "Copper", "weight": 17 },
-   { "name": "Blue", "weight": 14 },
-   { "name": "Bald", "weight": 6 }
-  ] },
-  { "slot": 4, "trait": "Headwear", "game": null, "values": [
-   { "name": "None", "weight": 60 },
-   { "name": "Cap", "weight": 40 }
-  ] },
-  { "slot": 5, "trait": "Face", "game": null, "values": [
-   { "name": "None", "weight": 40 },
-   { "name": "Band-aid", "weight": 24 },
-   { "name": "Blush strokes", "weight": 18 },
-   { "name": "Shapes", "weight": 6 },
-   { "name": "Shapes 2", "weight": 6 },
-   { "name": "Shapes 3", "weight": 6 }
-  ] },
-  { "slot": 6, "trait": "Glow", "game": null, "values": [
-   { "name": "Cyan", "weight": 22 },
-   { "name": "Pink", "weight": 20 },
-   { "name": "Orange", "weight": 18 },
-   { "name": "Violet", "weight": 18 },
-   { "name": "Mint", "weight": 14 },
-   { "name": "White", "weight": 8 }
-  ] },
-  { "slot": 7, "trait": "Perk", "game": "perk", "values": [
-   { "name": "None", "weight": 55, "boostBps": 0 },
-   { "name": "+5% points", "weight": 25, "boostBps": 500 },
-   { "name": "+10% points", "weight": 15, "boostBps": 1000 },
-   { "name": "+15% points", "weight": 5, "boostBps": 1500 }
-  ] }
+  {
+   "slot": 0,
+   "trait": "Room",
+   "game": "room",
+   "values": [
+    { "name": "Red Room", "weight": 20, "top": "#d24a37", "bottom": "#8d2119" },
+    { "name": "Dusk", "weight": 22, "top": "#7c9fd9", "bottom": "#f4d0bb" },
+    { "name": "Pool", "weight": 22, "top": "#58b8b0", "bottom": "#d7efe9" },
+    { "name": "Iris", "weight": 20, "top": "#9985de", "bottom": "#f3d1e4" },
+    { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" }
+   ]
+  },
+  {
+   "slot": 1,
+   "trait": "Outfit",
+   "game": "skin",
+   "values": [
+    { "name": "Blue glow", "weight": 30, "unlocks": "rim" },
+    { "name": "Pearl", "weight": 25, "unlocks": "pearl" },
+    { "name": "Pink glass", "weight": 25, "unlocks": "pink" },
+    { "name": "Frost glass", "weight": 12, "unlocks": "frost" },
+    { "name": "Season 1", "weight": 8, "unlocks": "season" }
+   ]
+  },
+  {
+   "slot": 2,
+   "trait": "Back",
+   "game": "gun",
+   "values": [
+    { "name": "None", "weight": 45 },
+    { "name": "K-7", "weight": 40, "unlocks": "k7", "effect": "double ammo (K-7 is everyone's standard rifle; holding this PFP doubles its bullets). Not wired into the game yet." },
+    { "name": "Blinker", "weight": 15, "unlocks": "blinker" }
+   ],
+   "collection": "Guns"
+  },
+  {
+   "slot": 3,
+   "trait": "Hair",
+   "game": null,
+   "values": [
+    { "name": "Short hair", "weight": 50, "blender": "original" },
+    { "name": "Cap", "weight": 20 },
+    { "name": "Paisley hat", "weight": 15, "blender": "1970s paisley -hat" },
+    { "name": "Bald", "weight": 15 }
+   ]
+  },
+  {
+   "slot": 4,
+   "trait": "Headwear",
+   "game": null,
+   "values": [
+    { "name": "None", "weight": 50 },
+    { "name": "Blue glasses", "weight": 25 },
+    { "name": "Rimless glasses", "weight": 25, "blender": "glass no handles" }
+   ]
+  },
+  {
+   "slot": 5,
+   "trait": "Face",
+   "game": null,
+   "values": [
+    { "name": "None", "weight": 40 },
+    { "name": "Band-aid", "weight": 24 },
+    { "name": "Blush strokes", "weight": 18 },
+    { "name": "Shapes", "weight": 6 },
+    { "name": "Shapes 2", "weight": 6 },
+    { "name": "Shapes 3", "weight": 6 }
+   ]
+  },
+  {
+   "slot": 6,
+   "trait": "Glow",
+   "game": null,
+   "values": [
+    { "name": "Blue", "weight": 22 },
+    { "name": "Pink", "weight": 20 },
+    { "name": "Yellow", "weight": 18 },
+    { "name": "Orange", "weight": 16 },
+    { "name": "Red", "weight": 14 },
+    { "name": "White", "weight": 10 }
+   ],
+   "swap": "slots"
+  },
+  {
+   "slot": 7,
+   "trait": "Perk",
+   "game": "perk",
+   "values": [
+    { "name": "None", "weight": 55, "boostBps": 0 },
+    { "name": "+5% points", "weight": 25, "boostBps": 500 },
+    { "name": "+10% points", "weight": 15, "boostBps": 1000 },
+    { "name": "+15% points", "weight": 5, "boostBps": 1500 }
+   ]
+  }
  ],
  "exclude": []
 }

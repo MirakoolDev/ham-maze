@@ -43,16 +43,18 @@ nose and mouth: one plane each, just in front of her face, scaled in camera view
    `["Headwear:Hood", "Face:Mask"]`.
 2. **Pick the traits:** `node design/pfp/generate.mjs traits --seed 1`. Read `out/summary.txt` to see how often each
    value came up. Change weights or the seed and run it again until it looks right.
-3. **Set up the .blend.** One scene. For each trait value, named `Trait/Value` exactly as in `traits.json`:
-   - things you show or hide (meshes, lights, stickers) go in a **collection** of that name: `Back/K-7`, `Face/Band-aid`;
-   - looks go in a **material** of that name: `Outfit/Pearl`, `Hair/Pink`, `Room/Dusk`. Put any one of a trait's
-     materials on the slot it belongs to (`Outfit/Blue glow` on her body slot, `Hair/Black` on the hair slot, `Glow/Cyan`
-     on the eyes slot, all on the same mesh is fine), and the script swaps just that slot to each render's pick.
-     For the backdrop and the frame, you can instead name the object `Room` / `Perk` and it takes the trait's material
-     (for `Perk`, None then puts the frame's own plain material back);
-   - a value can have both (`Glow/Pink`: a collection of pink rim lights and a pink eye material). `None` needs nothing.
-   - **Blender deletes unused materials when you save.** Click the shield ("fake user") on every trait material that
-     isn't on an object right now, or it'll be gone next time you open the file.
+3. **Set up the .blend.** Things that never change (her, the armature, the camera, the face lattice) go anywhere
+   outside the trait collections. Each trait gets a collection with its name (`Room`, `Hair`, `Headwear`, `Face`;
+   Back's rifles are in `Guns`, set by `"collection"` in `traits.json`). Inside it:
+   - one object or sub-collection per value, named after it: `Bald`, `Cap`, `Blue Glasses`, `face-band-aid`. Case,
+     dashes and the trait name in front don't matter. If the Blender name is different (`original` is Short hair),
+     the value's `"blender"` in `traits.json` says so. Only the picked one shows; its child objects go with it.
+   - anything else in there (a lattice, an empty) is left alone. Face stickers can all be children of one lattice.
+   - Glow is colours on material slots: every mesh with slots named with the colours (`glow blue`, `eyes blue`,
+     `glow blue hair black`) gets all its faces put on the picked colour's slot. Remove unused slots from meshes
+     that shouldn't change colour (Material > v > Remove Unused Slots).
+   - **Blender deletes unused materials when you save.** Click the shield ("fake user") on any material that
+     isn't on an object right now.
 
    Check it:
 
