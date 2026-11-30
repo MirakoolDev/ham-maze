@@ -3,7 +3,7 @@
 Scene setup (one .blend for the whole collection). Things that never change (her, the armature, the camera,
 lattices) sit anywhere outside the trait collections. Each trait gets a collection named after it ("Room",
 "Hair", "Face", ...; or the name in traits.json's "collection", e.g. Back's rifles in "Guns"), and inside it:
-  - an object or a sub-collection per value, named after the value ("Bald", "Cap", "Blue Glasses",
+  - an object or a sub-collection per value, named after the value ("Bald", "Cap", "Clear Glasses",
     "face-band-aid"). Case, spaces and dashes don't matter, nor the trait name in front ("face-band-aid" is
     Band-aid). If the name in Blender is different, give the value a "blender" name in traits.json.
     Only the picked value shows; the others are hidden from the render, their child objects with them.

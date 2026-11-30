@@ -66,11 +66,18 @@ const allowed = (ids) => !EXCLUDE.some(([[a, x], [b, y]]) => ids[a] === x && ids
 function traits() {
   check();
   const seed = Number(opt('seed', 1)), r = rng(seed);
+  // a value with "count" (Perk "Home key") goes on exactly that many rows, chosen by the seed; the others never
+  // pick it by weight
+  const fixed = LIST.slots.map((s) => s.values.flatMap((v, id) => (v.count ? Array(v.count).fill(id) : [])));
+  const weighted = LIST.slots.map((s) => s.values.map((v) => (v.count ? { ...v, weight: 0 } : v)));
+  const order = [...Array(SUPPLY).keys()];
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  const forced = LIST.slots.map((_, j) => new Map(fixed[j].map((id, k) => [order[k], id])));
   const seen = new Set(), rows = [];
   let tries = 0;
   while (rows.length < SUPPLY) {
     if (++tries > SUPPLY * 1000) throw new Error('could not find enough different rows: add values or loosen exclude');
-    const ids = LIST.slots.map((s) => pick(s.values, r));
+    const ids = LIST.slots.map((s, j) => forced[j].get(rows.length) ?? pick(weighted[j], r));
     const key = ids.filter((_, j) => LIST.slots[j].visual !== false).join(','); // every polaroid must LOOK different
     if (seen.has(key) || !allowed(ids)) continue;
     seen.add(key);
@@ -111,7 +118,7 @@ function metadata() {
     const r = rows[row];
     const json = {
       name: `HAM #${id}`,
-      description: "A polaroid from HAM: Home's a Maze. Holding it unlocks a free daily run in the game, and what she wears and carries.",
+      description: "A polaroid from HAM: Home's a Maze. Holding it gives a free run in the game every week (every day for a Home key), and unlocks what she wears and carries.",
       image: `${image}${String(row).padStart(4, '0')}.png`,
       attributes: LIST.slots.map((s) => ({ trait_type: s.trait, value: r.traits[s.trait] })),
     };

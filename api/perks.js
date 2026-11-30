@@ -1,6 +1,8 @@
 // HAM's assets live on Ethereum, the game on Robinhood Chain. This reads what a wallet holds on Ethereum and
 // turns it into the perks the referee signs into a run (HamRobinhood never reads Ethereum itself):
-//   pass     - the pass whose free run today is still unused, as HamRobinhood's key, or 0n (a paid run)
+//   pass     - a pass with a free run still unused, as HamRobinhood's key, or 0n (a paid run). A PFP gives one free
+//              run a week (weeks start every 7th game day); a Home key PFP (Perk with dailyRun) and the backer pass
+//              one a day. HamRobinhood only records the day a pass was used, so the week rule is kept here.
 //   boostBps - the point boost, from the best Perk among the wallet's PFPs (capped at 5000)
 //   skins, guns - what the wallet's PFPs unlock in the game (cosmetic; not signed)
 // What each PFP trait slot and value means is design/pfp/traits.json, the same list the art is made from.
@@ -47,7 +49,7 @@ export async function holdings(player, provider = eth()) {
     const t = typeof pfp.traits === 'string' ? Buffer.from(pfp.traits.slice(2), 'hex') : Buffer.from(pfp.traits);
     pfp.ids.forEach((id, i) => {
       const row = t.subarray(i * 8, i * 8 + 8);
-      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.unlocks, perk: row[PERK.slot] });
+      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.unlocks, perk: row[PERK.slot], daily: !!PERKS[row[PERK.slot]]?.dailyRun });
     });
   }
   return { pfps, backer: BigInt(backer) > 0n };
@@ -55,7 +57,7 @@ export async function holdings(player, provider = eth()) {
 
 /**
  * The perks to sign into today's run for `player`. `game` is HamRobinhood (a Contract on Robinhood), used only to
- * skip passes whose free run is already spent today.
+ * skip passes whose free run is already spent (today for daily passes, this week for the rest).
  */
 export async function perksFor(player, game, day, provider) {
   const p = getAddress(player);
@@ -64,11 +66,18 @@ export async function perksFor(player, game, day, provider) {
   for (const f of h.pfps) boostBps = Math.max(boostBps, PERKS[f.perk]?.boostBps ?? 0);
   boostBps = Math.min(boostBps, MAX_BOOST_BPS);
 
-  const candidates = h.pfps.map((f) => passKey(1, f.id)); // every PFP gives one free run a day
-  if (h.backer) candidates.push(passKey(2, BigInt(p)));
+  // daily passes first (a Home key, the backer pass), then the weekly ones
+  const candidates = [
+    ...h.pfps.filter((f) => f.daily).map((f) => ({ key: passKey(1, f.id), daily: true })),
+    ...(h.backer ? [{ key: passKey(2, BigInt(p)), daily: true }] : []),
+    ...h.pfps.filter((f) => !f.daily).map((f) => ({ key: passKey(1, f.id), daily: false })),
+  ];
+  const today = BigInt(day), weekStart = today - (today % 7n);
   let pass = 0n;
-  for (const key of candidates.slice(0, 25)) {
-    if (!(await game.freeRunUsed(day, key))) { pass = key; break; }
+  for (const c of candidates.slice(0, 25)) {
+    const days = c.daily ? [today] : Array.from({ length: Number(today - weekStart) + 1 }, (_, i) => weekStart + BigInt(i));
+    const used = await Promise.all(days.map((d) => game.freeRunUsed(d, c.key)));
+    if (!used.some(Boolean)) { pass = c.key; break; }
   }
   return { pass, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer };
 }

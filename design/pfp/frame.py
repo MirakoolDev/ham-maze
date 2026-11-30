@@ -11,6 +11,7 @@ bottom. The Perk trait (traits.json, "stage": "frame") decides the card and the 
     +5% points    bone white, the teal stamp
     +10% points   pearl paper (a faint lilac sheen), the lilac stamp
     +15% points   holographic paper, the orange stamp
+    Home key      black paper, the key stamp (the 8 that give a free run every day)
 The stamps are assets/perk-*.png (node design/pfp/stickers.mjs). No numbers are printed: rows aren't token ids.
 Upload framed/ (not renders/) and pass its CID to generate.mjs metadata --image.
 """
@@ -50,6 +51,8 @@ def gradient(stops, angle=135):
 
 
 def paper(tier):
+    if tier == "key":  # black, a faint plum sheen
+        return gradient([(0, (40, 36, 50)), (0.5, (27, 24, 34)), (1, (46, 38, 56))])
     if tier == 15:   # holographic
         return gradient([(0, (255, 217, 194)), (0.35, (230, 220, 255)), (0.65, (205, 238, 233)), (1, (255, 211, 227))])
     if tier == 10:   # pearl
@@ -106,7 +109,7 @@ def main():
         OUT = args[args.index("--out") + 1]
     traits = json.load(open(os.path.join(HERE, "traits.json"), encoding="utf-8"))
     perk = next(s for s in traits["slots"] if s.get("game") == "perk")
-    tiers = {v["name"]: v.get("boostBps", 0) // 100 for v in perk["values"]}
+    tiers = {v["name"]: v.get("card", v.get("boostBps", 0) // 100) for v in perk["values"]}
     rows = json.load(open(os.path.join(HERE, "out", "rows.json"), encoding="utf-8"))["rows"]
     pick = range(len(rows))
     if "--rows" in args:

@@ -65,7 +65,7 @@
    "game": null,
    "values": [
     { "name": "None", "weight": 50 },
-    { "name": "Blue glasses", "weight": 25 },
+    { "name": "Clear glasses", "weight": 25 },
     { "name": "Rimless glasses", "weight": 25, "blender": "glass no handles" }
    ]
   },
@@ -104,7 +104,8 @@
     { "name": "None", "weight": 55, "boostBps": 0 },
     { "name": "+5% points", "weight": 25, "boostBps": 500 },
     { "name": "+10% points", "weight": 15, "boostBps": 1000 },
-    { "name": "+15% points", "weight": 5, "boostBps": 1500 }
+    { "name": "+15% points", "weight": 5, "boostBps": 1500 },
+    { "name": "Home key", "weight": 1, "count": 8, "boostBps": 1500, "dailyRun": true, "card": "key" }
    ]
   }
  ],

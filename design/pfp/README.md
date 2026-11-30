@@ -46,7 +46,7 @@ nose and mouth: one plane each, just in front of her face, scaled in camera view
 3. **Set up the .blend.** Things that never change (her, the armature, the camera, the face lattice) go anywhere
    outside the trait collections. Each trait gets a collection with its name (`Room`, `Back`, `Hair`, `Headwear`, `Face`;
    another name works if `traits.json` gives it as `"collection"`). Inside it:
-   - one object or sub-collection per value, named after it: `Bald`, `Cap`, `Blue Glasses`, `face-band-aid`. Case,
+   - one object or sub-collection per value, named after it: `Bald`, `Cap`, `Clear Glasses`, `face-band-aid`. Case,
      dashes and the trait name in front don't matter. If the Blender name is different (`original` is Short hair),
      the value's `"blender"` in `traits.json` says so. Only the picked one shows; its child objects go with it.
    - anything else in there (a lattice, an empty) is left alone. Face stickers can all be children of one lattice.

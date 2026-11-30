@@ -116,9 +116,10 @@ const TIERS = [
   ['perk-5', '+5%', '#6cc6be', '#3f9d96'],
   ['perk-10', '+10%', '#a796e6', '#7a66c8'],
   ['perk-15', '+15%', '#ffa264', '#ff6f24', true],
+  ['perk-key', 'KEY', '#4a3f5c', '#2a2733', true, 'HOME KEY · A FREE RUN EVERY DAY ·', '+15% POINTS'],
 ];
-for (const [name, label, a, b, holo] of TIERS) {
-  const ring = 'HAM · POINTS BOOST · HAM · POINTS BOOST ·';
+for (const [name, label, a, b, holo, ringText, under] of TIERS) {
+  const ring = ringText || 'HAM · POINTS BOOST · HAM · POINTS BOOST ·';
   STICKERS[name] = [400, 400, `<defs>${shadow('s', '#40304a', 0.22)}
     <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>
     <linearGradient id="h" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a5c"/><stop offset=".35" stop-color="#cdb0ff"/><stop offset=".65" stop-color="#58b8b0"/><stop offset="1" stop-color="#ff6fa3"/></linearGradient>
@@ -129,7 +130,7 @@ for (const [name, label, a, b, holo] of TIERS) {
       <circle cx="200" cy="200" r="114" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3"/>
       <text font-family="${FONT}" font-size="21" font-weight="600" fill="#fff"><textPath href="#r" textLength="852" lengthAdjust="spacing">${ring}</textPath></text>
       <text x="200" y="${label.length > 3 ? 222 : 224}" text-anchor="middle" font-family="${FONT}" font-size="${label.length > 3 ? 74 : 82}" font-weight="600" fill="#fff">${label}</text>
-      <text x="200" y="262" text-anchor="middle" font-family="${FONT}" font-size="19" font-weight="600" letter-spacing="5" fill="#fff" fill-opacity=".85">POINTS</text>
+      <text x="200" y="262" text-anchor="middle" font-family="${FONT}" font-size="19" font-weight="600" letter-spacing="${under ? 2 : 5}" fill="#fff" fill-opacity=".85">${under || 'POINTS'}</text>
     </g>`];
 }
 
