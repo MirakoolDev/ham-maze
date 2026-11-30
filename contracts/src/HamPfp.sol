@@ -1,45 +1,37 @@
 // SPDX-License-Identifier: MIT
-pragma solidity 0.8.26;
+pragma solidity 0.8.38;
+
+import {ERC721SeaDrop} from "seadrop/ERC721SeaDrop.sol";
+import {ERC721ContractMetadata, ISeaDropTokenContractMetadata} from "seadrop/ERC721ContractMetadata.sol";
 
 /// @title HAM PFP (Ethereum)
-/// @notice The 1,024-piece HAM PFP: Blender polaroids of the runner. It lives on Ethereum and launches
-/// through a public mint. Each PFP has eight one-byte trait slots; the trait list
-/// (design/pfp/traits.json) says what each slot and value means. Some are only looks; some the game
-/// uses (the skin she wears, the gun she holds, her perk). The game, which runs on Robinhood Chain,
-/// never reads this contract itself: the referee reads `traitsOf` here when it signs a run, and signs
-/// the holder's perks into it. So perks follow whoever holds the PFP on Ethereum, with no bridging.
+/// @notice The 1,024-piece HAM PFP: Blender polaroids of the runner. It lives on Ethereum and mints on
+/// OpenSea: it is an ERC721SeaDrop, OpenSea's own drop contract (SeaDrop v1), so the mint page, price,
+/// wallet cap, dates and payout are all set in OpenSea Studio, and the mint money goes straight to the
+/// payout address set there (OpenSea takes its fee on the way). IDs run 1 to 1,024, in order.
 ///
-/// Launch: a public mint at a flat `price` (about $2 in ETH; the owner can move it with the ETH price),
-/// IDs 1 to 1,024 in order, at most `maxPerWallet` each. The owner can also mint some (giveaways) and can
-/// end the mint early, which caps the collection at what was minted. The mint money stays here until
-/// the owner withdraws it. Trading is anywhere (OpenSea picks it up from the Transfer events).
+/// Each PFP has eight one-byte trait slots; the trait list (design/pfp/traits.json) says what each slot
+/// and value means. Some are only looks; some the game uses (the skin she wears, the gun on her back, her
+/// perk). The game, which runs on Robinhood Chain, never reads this contract itself: the referee reads
+/// `holdingsOf` here when it signs a run, and signs the holder's perks into it. So perks follow whoever
+/// holds the PFP on Ethereum, with no bridging.
 ///
-/// Fair reveal: the trait table (8 bytes per PFP, 8,192 in all) is fixed before launch by
-/// `traitsHash`, a hash published at deploy, so it can't be edited after anyone backs. Which PFP gets
-/// which row is only decided at reveal, by a block hash nobody knows when the reveal is requested:
-/// PFP #n gets row (n - 1 + offset) % 1024, and its image is that row's render. The owner can upload
-/// the table any time before, but can't pick the offset. The reveal waits until the mint is over (sold
-/// out or ended), so nobody can mint the next ID knowing what it is.
-contract HamPfp {
+/// Fair reveal: the trait table (8 bytes per PFP, 8,192 in all) is fixed before the mint by `traitsHash`,
+/// a hash published at deploy, so it can't be edited after anyone mints. Which PFP gets which row is only
+/// decided at reveal, by a block hash nobody knows when the reveal is requested: PFP #n gets row
+/// (n - 1 + offset) % 1024, and its image is that row's render. The reveal waits until the mint is over
+/// (sold out, or the owner lowered the max supply to what was minted), so nobody can mint the next ID
+/// knowing what it is.
+///
+/// Metadata: before reveal, set the base URI to one placeholder JSON (no trailing slash): every PFP shows
+/// it. After reveal, set it to the metadata folder ("ipfs://<CID>/"): PFP #n is <CID>/n.json.
+contract HamPfp is ERC721SeaDrop {
     uint256 public constant SUPPLY = 1024;
     uint256 public constant ROW = 8; // trait slots per PFP, one byte each
     uint256 public constant REVEAL_WAIT = 5; // blocks between requestReveal and reveal
-    uint96 public constant MAX_ROYALTY_BPS = 1000;
-
-    string public name;
-    string public symbol;
-    address public owner;
-    address public pendingOwner;
 
     /// keccak256 of the full 8,192-byte trait table, fixed at deploy.
     bytes32 public immutable traitsHash;
-
-    uint256 public minted; // IDs 1..minted exist
-    uint256 public price; // wei per PFP
-    uint256 public maxPerWallet;
-    bool public mintOpen;
-    bool public mintEnded; // for good: sold out, or ended by the owner
-    mapping(address => uint256) public mintedBy;
 
     address[] internal _traitChunks; // the uploaded table, stored as contract code
     uint256 public traitsUploaded; // bytes uploaded so far
@@ -47,138 +39,40 @@ contract HamPfp {
     bool public revealed;
     uint256 public offset;
 
-    string public placeholderURI; // every PFP's metadata before reveal
-    string public baseURI; // after reveal: baseURI + id + ".json"
-    bool public metadataLocked;
-
-    address public royaltyReceiver;
-    uint96 public royaltyBps;
-
-    mapping(uint256 => address) private _owner;
-    mapping(address => uint256) private _balance;
-    mapping(uint256 => address) private _approved;
-    mapping(address => mapping(address => bool)) private _operator;
-
-    event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);
-    event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId);
-    event ApprovalForAll(address indexed owner, address indexed operator, bool approved);
-    event BatchMetadataUpdate(uint256 fromTokenId, uint256 toTokenId);
     event TraitsUploaded(uint256 bytesSoFar);
     event RevealRequested(uint256 block_);
     event Revealed(uint256 offset);
-    event MetadataLocked();
-    event RoyaltySet(address receiver, uint96 bps);
-    event MintSet(uint256 price, uint256 maxPerWallet, bool open);
-    event MintEnded(uint256 supply);
-    event Withdrawn(address to, uint256 amount);
-    event OwnershipTransferStarted(address indexed from, address indexed to);
-    event OwnershipTransferred(address indexed from, address indexed to);
 
-    error NotOwner();
-    error NotPendingOwner();
-    error ZeroAddress();
     error NoSuchToken();
-    error NotAuthorized();
-    error NotTokenOwner();
-    error NotERC721Receiver();
     error TraitsFull();
     error TraitsIncomplete();
     error TraitsMismatch();
     error AlreadyRevealed();
     error NotRequested();
     error TooEarly();
-    error Locked();
-    error RoyaltyTooHigh();
-    error MintClosed();
-    error SoldOut();
-    error WalletCap();
-    error WrongPrice();
     error MintNotOver();
-    error SendFailed();
+    error SupplyLocked();
 
-    modifier onlyOwner() {
-        if (msg.sender != owner) revert NotOwner();
-        _;
-    }
-
-    constructor(
-        string memory name_,
-        string memory symbol_,
-        address owner_,
-        bytes32 traitsHash_,
-        string memory placeholderURI_,
-        uint256 price_,
-        uint256 maxPerWallet_
-    ) {
-        if (owner_ == address(0)) revert ZeroAddress();
-        name = name_;
-        symbol = symbol_;
-        owner = owner_;
+    /// @param allowedSeaDrop OpenSea's SeaDrop: [0x00005EA00Ac477B1030CE78506496e8C2dE24bf5] on Ethereum.
+    constructor(string memory name_, string memory symbol_, address[] memory allowedSeaDrop, bytes32 traitsHash_)
+        ERC721SeaDrop(name_, symbol_, allowedSeaDrop)
+    {
         traitsHash = traitsHash_;
-        placeholderURI = placeholderURI_;
-        price = price_;
-        maxPerWallet = maxPerWallet_;
-        emit OwnershipTransferred(address(0), owner_);
-        emit MintSet(price_, maxPerWallet_, false);
+        setMaxSupply(SUPPLY);
     }
 
-    // ── mint ─────────────────────────────────────────────────────────────────────
-    /// @notice Mint `qty` PFPs at `price` each, the next IDs in order. Pay exactly price * qty.
-    function mint(uint256 qty) external payable {
-        if (!mintOpen || mintEnded) revert MintClosed();
-        if (msg.value != price * qty) revert WrongPrice();
-        if (mintedBy[msg.sender] + qty > maxPerWallet) revert WalletCap();
-        mintedBy[msg.sender] += qty;
-        _mint(msg.sender, qty);
+    // ── supply ───────────────────────────────────────────────────────────────────
+    /// @notice Never above 1,024, and fixed once the reveal is requested. Lower it to the number minted
+    /// to end the mint early.
+    function setMaxSupply(uint256 newMaxSupply) public override(ERC721ContractMetadata, ISeaDropTokenContractMetadata) {
+        if (newMaxSupply > SUPPLY) revert MintQuantityExceedsMaxSupply(newMaxSupply, SUPPLY);
+        if (revealBlock != 0) revert SupplyLocked();
+        super.setMaxSupply(newMaxSupply);
     }
 
-    /// @notice The owner mints `qty` to `to` for free (giveaways, the team). Counts toward the 1,024.
-    function ownerMint(address to, uint256 qty) external onlyOwner {
-        if (mintEnded) revert MintClosed();
-        if (to == address(0)) revert ZeroAddress();
-        _mint(to, qty);
-    }
-
-    function setMint(uint256 price_, uint256 maxPerWallet_, bool open) external onlyOwner {
-        if (mintEnded) revert MintClosed();
-        price = price_;
-        maxPerWallet = maxPerWallet_;
-        mintOpen = open;
-        emit MintSet(price_, maxPerWallet_, open);
-    }
-
-    /// @notice End the mint for good, keeping the collection at what was minted. Lets the reveal run.
-    function endMint() external onlyOwner {
-        if (mintEnded) revert MintClosed();
-        mintEnded = true;
-        mintOpen = false;
-        emit MintEnded(minted);
-    }
-
-    /// @notice Send the mint money to `to`.
-    function withdraw(address payable to) external onlyOwner {
-        if (to == address(0)) revert ZeroAddress();
-        uint256 amount = address(this).balance;
-        (bool ok,) = to.call{value: amount}("");
-        if (!ok) revert SendFailed();
-        emit Withdrawn(to, amount);
-    }
-
-    function _mint(address to, uint256 qty) internal {
-        if (qty == 0) revert WrongPrice();
-        if (minted + qty > SUPPLY) revert SoldOut();
-        uint256 first = minted + 1;
-        minted += qty;
-        _balance[to] += qty;
-        for (uint256 id = first; id < first + qty; ++id) {
-            _owner[id] = to;
-            emit Transfer(address(0), to, id);
-        }
-        if (minted == SUPPLY) {
-            mintEnded = true;
-            mintOpen = false;
-            emit MintEnded(SUPPLY);
-        }
+    /// @notice True once no more can be minted: sold out, or the max supply was lowered to what was minted.
+    function mintOver() public view returns (bool) {
+        return _totalMinted() == maxSupply();
     }
 
     // ── traits and reveal ────────────────────────────────────────────────────────
@@ -200,11 +94,11 @@ contract HamPfp {
         emit TraitsUploaded(0);
     }
 
-    /// @notice Fix the block whose hash will decide the offset. Re-requestable only if that hash
-    /// aged out (more than 256 blocks) before anyone called `reveal`.
+    /// @notice Fix the block whose hash will decide the offset. Only once the mint is over. Re-requestable
+    /// only if that hash aged out (more than 256 blocks) before anyone called `reveal`.
     function requestReveal() external onlyOwner {
         if (revealed) revert AlreadyRevealed();
-        if (!mintEnded) revert MintNotOver();
+        if (!mintOver()) revert MintNotOver();
         if (revealBlock != 0 && block.number <= revealBlock + 256) revert TooEarly();
         revealBlock = block.number + REVEAL_WAIT;
         emit RevealRequested(revealBlock);
@@ -224,33 +118,34 @@ contract HamPfp {
         offset = uint256(keccak256(abi.encode(h, address(this)))) % SUPPLY;
         revealed = true;
         emit Revealed(offset);
-        emit BatchMetadataUpdate(1, SUPPLY);
+        if (_totalMinted() != 0) emit BatchMetadataUpdate(1, _totalMinted());
     }
 
     /// @notice Which row of the trait table (and which render) a PFP is. Before reveal, none.
     function rowOf(uint256 tokenId) public view returns (uint256) {
-        if (tokenId == 0 || tokenId > SUPPLY) revert NoSuchToken();
+        if (!_exists(tokenId)) revert NoSuchToken();
         if (!revealed) revert NotRequested();
         return (tokenId - 1 + offset) % SUPPLY;
     }
 
-    /// @notice A PFP's eight trait slots as value ids (the trait list says what each means). All
-    /// zero before reveal.
+    /// @notice A PFP's eight trait slots as value ids (the trait list says what each means). All zero
+    /// before reveal.
     function traitsOf(uint256 tokenId) public view returns (bytes8 traits) {
-        if (tokenId == 0 || tokenId > SUPPLY) revert NoSuchToken();
+        if (!_exists(tokenId)) revert NoSuchToken();
         if (!revealed) return bytes8(0);
         return bytes8(_slice(rowOf(tokenId) * ROW, ROW));
     }
 
     /// @notice What a wallet holds, with traits, in one call: for the referee and the game client.
-    /// Walks all 1,024 IDs, so call it off chain.
+    /// Walks every minted ID, so call it off chain.
     function holdingsOf(address holder) external view returns (uint256[] memory ids, bytes memory traits) {
-        uint256 n = _balance[holder];
+        uint256 n = balanceOf(holder);
         ids = new uint256[](n);
         traits = new bytes(n * ROW);
         uint256 found;
-        for (uint256 id = 1; id <= minted && found < n; ++id) {
-            if (_ownerOf(id) != holder) continue;
+        uint256 last = _nextTokenId();
+        for (uint256 id = 1; id < last && found < n; ++id) {
+            if (ownerOf(id) != holder) continue;
             ids[found] = id;
             bytes8 t = traitsOf(id);
             for (uint256 j; j < ROW; ++j) traits[found * ROW + j] = t[j];
@@ -259,131 +154,18 @@ contract HamPfp {
     }
 
     // ── metadata ─────────────────────────────────────────────────────────────────
-    function tokenURI(uint256 tokenId) external view returns (string memory) {
-        if (tokenId == 0 || tokenId > minted) revert NoSuchToken();
-        if (!revealed || bytes(baseURI).length == 0) return placeholderURI;
-        return string.concat(baseURI, _toString(tokenId), ".json");
-    }
-
-    function setPlaceholderURI(string calldata uri) external onlyOwner {
-        if (metadataLocked) revert Locked();
-        placeholderURI = uri;
-        emit BatchMetadataUpdate(1, SUPPLY);
-    }
-
-    function setBaseURI(string calldata uri) external onlyOwner {
-        if (metadataLocked) revert Locked();
-        baseURI = uri;
-        emit BatchMetadataUpdate(1, SUPPLY);
-    }
-
-    /// @notice Freeze the metadata for good. Only after reveal, with a base URI set.
-    function lockMetadata() external onlyOwner {
-        if (!revealed || bytes(baseURI).length == 0) revert TraitsIncomplete();
-        metadataLocked = true;
-        emit MetadataLocked();
-    }
-
-    // ── royalties (ERC-2981) ─────────────────────────────────────────────────────
-    function setRoyalty(address receiver, uint96 bps) external onlyOwner {
-        if (bps > MAX_ROYALTY_BPS) revert RoyaltyTooHigh();
-        if (bps != 0 && receiver == address(0)) revert ZeroAddress();
-        royaltyReceiver = receiver;
-        royaltyBps = bps;
-        emit RoyaltySet(receiver, bps);
-    }
-
-    function royaltyInfo(uint256, uint256 salePrice) external view returns (address, uint256) {
-        return (royaltyReceiver, salePrice * royaltyBps / 10_000);
-    }
-
-    // ── ERC-721 ──────────────────────────────────────────────────────────────────
-    function totalSupply() external view returns (uint256) {
-        return minted;
-    }
-
-    function balanceOf(address holder) external view returns (uint256) {
-        if (holder == address(0)) revert ZeroAddress();
-        return _balance[holder];
-    }
-
-    function ownerOf(uint256 tokenId) public view returns (address) {
-        if (tokenId == 0 || tokenId > minted) revert NoSuchToken();
-        return _ownerOf(tokenId);
-    }
-
-    function approve(address to, uint256 tokenId) external {
-        address holder = ownerOf(tokenId);
-        if (msg.sender != holder && !_operator[holder][msg.sender]) revert NotAuthorized();
-        _approved[tokenId] = to;
-        emit Approval(holder, to, tokenId);
-    }
-
-    function getApproved(uint256 tokenId) external view returns (address) {
-        ownerOf(tokenId);
-        return _approved[tokenId];
-    }
-
-    function setApprovalForAll(address operator, bool approved) external {
-        _operator[msg.sender][operator] = approved;
-        emit ApprovalForAll(msg.sender, operator, approved);
-    }
-
-    function isApprovedForAll(address holder, address operator) external view returns (bool) {
-        return _operator[holder][operator];
-    }
-
-    function transferFrom(address from, address to, uint256 tokenId) public {
-        if (ownerOf(tokenId) != from) revert NotTokenOwner();
-        if (to == address(0)) revert ZeroAddress();
-        if (msg.sender != from && msg.sender != _approved[tokenId] && !_operator[from][msg.sender]) revert NotAuthorized();
-        delete _approved[tokenId];
-        unchecked {
-            _balance[from] -= 1;
-            _balance[to] += 1;
+    /// Before reveal, SeaDrop's own rule (a base URI without a trailing slash is everyone's URI). After,
+    /// base URI + id + ".json".
+    function tokenURI(uint256 tokenId) public view override returns (string memory) {
+        string memory base = _baseURI();
+        if (!revealed || bytes(base).length == 0 || bytes(base)[bytes(base).length - 1] != "/") {
+            return super.tokenURI(tokenId);
         }
-        _owner[tokenId] = to;
-        emit Transfer(from, to, tokenId);
-    }
-
-    function safeTransferFrom(address from, address to, uint256 tokenId) external {
-        safeTransferFrom(from, to, tokenId, "");
-    }
-
-    function safeTransferFrom(address from, address to, uint256 tokenId, bytes memory data) public {
-        transferFrom(from, to, tokenId);
-        if (to.code.length > 0) {
-            try IERC721Receiver(to).onERC721Received(msg.sender, from, tokenId, data) returns (bytes4 ret) {
-                if (ret != IERC721Receiver.onERC721Received.selector) revert NotERC721Receiver();
-            } catch {
-                revert NotERC721Receiver();
-            }
-        }
-    }
-
-    /// ERC-165, ERC-721, ERC-721 Metadata, ERC-2981, ERC-4906.
-    function supportsInterface(bytes4 id) external pure returns (bool) {
-        return id == 0x01ffc9a7 || id == 0x80ac58cd || id == 0x5b5e139f || id == 0x2a55205a || id == 0x49064906;
-    }
-
-    // ── owner ────────────────────────────────────────────────────────────────────
-    function transferOwnership(address to) external onlyOwner {
-        pendingOwner = to;
-        emit OwnershipTransferStarted(owner, to);
-    }
-
-    function acceptOwnership() external {
-        if (msg.sender != pendingOwner) revert NotPendingOwner();
-        emit OwnershipTransferred(owner, msg.sender);
-        owner = msg.sender;
-        pendingOwner = address(0);
+        if (!_exists(tokenId)) revert URIQueryForNonexistentToken();
+        return string.concat(base, _toString(tokenId), ".json");
     }
 
     // ── internals ────────────────────────────────────────────────────────────────
-    function _ownerOf(uint256 tokenId) internal view returns (address) {
-        return _owner[tokenId];
-    }
-
     function _table() internal view returns (bytes memory out) {
         for (uint256 i; i < _traitChunks.length; ++i) out = bytes.concat(out, _load(_traitChunks[i]));
     }
@@ -428,18 +210,4 @@ contract HamPfp {
             extcodecopy(ptr, add(data, 32), 1, size)
         }
     }
-
-    function _toString(uint256 v) private pure returns (string memory) {
-        if (v == 0) return "0";
-        uint256 n = v;
-        uint256 len;
-        while (n != 0) { len++; n /= 10; }
-        bytes memory buf = new bytes(len);
-        while (v != 0) { len--; buf[len] = bytes1(uint8(48 + (v % 10))); v /= 10; }
-        return string(buf);
-    }
-}
-
-interface IERC721Receiver {
-    function onERC721Received(address operator, address from, uint256 tokenId, bytes calldata data) external returns (bytes4);
 }

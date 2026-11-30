@@ -2,12 +2,21 @@
 src = "src"
 out = "out"
 libs = ["lib"]
-solc_version = "0.8.26"
+# No solc_version: every contract pins its own (0.8.26), except the PFP and its script/test (0.8.38), which
+# build on OpenSea's SeaDrop (lib/seadrop) and need its compiler.
+auto_detect_solc = true
 evm_version = "cancun"
 optimizer = true
 optimizer_runs = 200
 bytecode_hash = "none"
-remappings = ["forge-std/=lib/forge-std/src/"]
+remappings = [
+  "forge-std/=lib/forge-std/src/",
+  "seadrop/=lib/seadrop/src/",
+  "ERC721A/=lib/seadrop/lib/ERC721A/contracts/",
+  "openzeppelin-contracts/=lib/seadrop/lib/openzeppelin-contracts/contracts/",
+  "solmate/=lib/seadrop/lib/solmate/src/",
+  "utility-contracts/=lib/seadrop/lib/utility-contracts/src/",
+]
 # HamRobinhood is built through the IR pipeline: it is ~3.7 KB smaller that way, which keeps it under the
 # 24,576-byte contract limit with room to spare. Everything else (the art contracts above all) builds the default way.
 additional_compiler_profiles = [{ name = "ir", via_ir = true }]

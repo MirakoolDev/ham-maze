@@ -15,3 +15,6 @@ design/trailer/trailer.bundle.js
 # HAM PFP: generated traits, metadata and renders (regenerate with design/pfp/generate.mjs)
 design/pfp/out/
 design/pfp/renders/
+
+# OpenSea SeaDrop (141 MB with its libs): forge install ProjectOpenSea/seadrop --no-git (fetched 2026-11-30)
+contracts/lib/seadrop/
