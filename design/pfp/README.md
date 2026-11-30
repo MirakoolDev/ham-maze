@@ -44,15 +44,16 @@ nose and mouth: one plane each, just in front of her face, scaled in camera view
 2. **Pick the traits:** `node design/pfp/generate.mjs traits --seed 1`. Read `out/summary.txt` to see how often each
    value came up. Change weights or the seed and run it again until it looks right.
 3. **Set up the .blend.** Things that never change (her, the armature, the camera, the face lattice) go anywhere
-   outside the trait collections. Each trait gets a collection with its name (`Room`, `Hair`, `Headwear`, `Face`;
-   Back's rifles are in `Guns`, set by `"collection"` in `traits.json`). Inside it:
+   outside the trait collections. Each trait gets a collection with its name (`Room`, `Back`, `Hair`, `Headwear`, `Face`;
+   another name works if `traits.json` gives it as `"collection"`). Inside it:
    - one object or sub-collection per value, named after it: `Bald`, `Cap`, `Blue Glasses`, `face-band-aid`. Case,
      dashes and the trait name in front don't matter. If the Blender name is different (`original` is Short hair),
      the value's `"blender"` in `traits.json` says so. Only the picked one shows; its child objects go with it.
    - anything else in there (a lattice, an empty) is left alone. Face stickers can all be children of one lattice.
-   - Glow is colours on material slots: every mesh with slots named with the colours (`glow blue`, `eyes blue`,
-     `glow blue hair black`) gets all its faces put on the picked colour's slot. Remove unused slots from meshes
-     that shouldn't change colour (Material > v > Remove Unused Slots).
+   - colours are materials. A value with a `"material"` puts its object's faces on that material: Short hair in
+     four colours is one object, `original`, in four materials. Outfit paints her body and Glow her eyes (`"on"`).
+     `add_skins.py` adds the game's Pearl, Pink glass, Frost glass and Season 1 to her body (Scripting tab > Open >
+     Run Script, then save).
    - **Blender deletes unused materials when you save.** Click the shield ("fake user") on any material that
      isn't on an object right now.
 

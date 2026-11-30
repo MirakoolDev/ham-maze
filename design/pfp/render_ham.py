@@ -9,14 +9,14 @@ lattices) sit anywhere outside the trait collections. Each trait gets a collecti
     Only the picked value shows; the others are hidden from the render, their child objects with them.
     Anything in the collection that isn't a value (a lattice, a light, an empty) is left alone.
   - a value named "None" needs nothing (a "None" object is fine too).
-For a trait with "swap": "slots" (Glow), every mesh whose material slots carry the colours ("glow blue",
-"glow pink", "eyes blue", ...) has all its faces set to the picked colour's slot. Remove unused slots
-from meshes that shouldn't change colour (Material > v > Remove Unused Slots), or they will too.
+A value with a "material" puts all the faces of its object on that material (adding the slot if it isn't
+there): "Short hair, blue" is the object "original" in "glow blue hair black". A trait with "on" does that
+to an object that's always there instead: Outfit "on" female_generic (the body), Glow "on" high-poly (the eyes).
 The older names still work: a collection or material "Trait/Value" anywhere, a World "Room/Dusk".
 
 Run it from a terminal, not the Blender UI (from the maze-shooter folder):
   blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --check
-      lists every trait value with nothing in the scene and what gets recoloured, and stops
+      lists what each trait value is in the scene and what's missing, and stops
   blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --rows 0-9 --preview
       renders rows 0 to 9 small and fast, to check combinations
   blender ham_pfp.blend --background --python design/pfp/render_ham.py --
@@ -24,6 +24,7 @@ Run it from a terminal, not the Blender UI (from the maze-shooter folder):
 
 It skips stills that already exist, so a stopped render picks up where it left off (--force redoes them).
 It never saves the .blend. Options: --rows 0-99 or --rows 5,17,300   --out <folder>   --preview   --force   --check
+         --anyway  renders even with values still missing (they just don't show), for tests while you build
 """
 import json
 import os
@@ -42,10 +43,6 @@ def norm(s, trait=""):
     n = re.sub(r"[^a-z0-9]", "", s.lower())
     t = re.sub(r"[^a-z0-9]", "", trait.lower())
     return n[len(t):] if t and n.startswith(t) and len(n) > len(t) else n
-
-
-def words(s):
-    return set(re.findall(r"[a-z0-9]+", s.lower()))
 
 
 def by_name(blocks, traits):
@@ -71,11 +68,11 @@ def layer_of(lc, col):
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opts = {"rows": None, "out": os.path.join(HERE, "renders"), "preview": False, "force": False, "check": False}
+    opts = {"rows": None, "out": os.path.join(HERE, "renders"), "preview": False, "force": False, "check": False, "anyway": False}
     i = 0
     while i < len(argv):
         a = argv[i]
-        if a in ("--preview", "--force", "--check"):
+        if a in ("--preview", "--force", "--check", "--anyway"):
             opts[a[2:]] = True
         elif a in ("--rows", "--out"):
             opts[a[2:]] = argv[i + 1]
@@ -123,59 +120,67 @@ def main():
     homes = {}
     for s in slots:
         t = s["trait"]
-        home = bpy.data.collections.get(s.get("collection", t))
+        home = bpy.data.collections.get(s.get("collection", t)) or bpy.data.collections.get(t)
         if not home:
             continue
         homes[t] = home
-        want = {norm(v.get("blender", v["name"]), t): v["name"] for v in s["values"]}
+        want = {}                          # several values can share one object ("original" in four colours)
+        for v in s["values"]:
+            want.setdefault(norm(v.get("blender", v["name"]), t), []).append(v["name"])
         for ch in home.children:
-            v = want.get(norm(ch.name, t))
-            if v:
+            for v in want.get(norm(ch.name, t), []):
                 shown[t].setdefault(v, []).append(ch)
         hits = {o: want[norm(o.name, t)] for o in home.objects if norm(o.name, t) in want}
-        for o, v in hits.items():
+        for o, vs in hits.items():
             p = o.parent
             while p and p not in hits:
                 p = p.parent
             if not p:                      # a value under another value goes with it (under a lattice, it's its own)
-                shown[t].setdefault(v, []).append(o)
+                for v in vs:
+                    shown[t].setdefault(v, []).append(o)
 
-    # "swap": "slots": meshes that carry two or more of the trait's colours in their material slots
-    recolour = {}                          # trait -> [(object, {value: slot index}, original face indices)]
+    # materials: which faces get which material. "on": objects that are always there (body, eyes);
+    # otherwise the value's own objects
+    paint = {}                             # trait -> value -> material name
+    on = {}                                # trait -> [objects]
     for s in slots:
-        if s.get("swap") != "slots":
-            continue
         t = s["trait"]
-        colour = {v["name"]: norm(v.get("blender", v["name"])) for v in s["values"]}
-        found = []
-        for o in bpy.data.objects:
-            if o.type != "MESH" or len(o.material_slots) < 2:
-                continue
-            idx = {}
-            for i, slot in enumerate(o.material_slots):
-                if slot.material:
-                    w = words(slot.material.name)
-                    for v, c in colour.items():
-                        if c in w and v not in idx:
-                            idx[v] = i
-            if len(idx) >= 2:
-                faces = [0] * len(o.data.polygons)
-                o.data.polygons.foreach_get("material_index", faces)
-                found.append((o, idx, faces))
-        recolour[t] = found
+        paint[t] = {v["name"]: v["material"] for v in s["values"] if v.get("material")}
+        if s.get("on"):
+            on[t] = [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(s["on"])]
+    faces0 = {o.name: None for os_ in on.values() for o in os_}
+    for os_ in on.values():
+        for o in os_:
+            f = [0] * len(o.data.polygons)
+            o.data.polygons.foreach_get("material_index", f)
+            faces0[o.name] = f
+
+    def put(o, matname):
+        """all of o's faces on matname (a slot is added if it has none)"""
+        names_ = [sl.material.name if sl.material else None for sl in o.material_slots]
+        if matname not in names_:
+            o.data.materials.append(bpy.data.materials[matname])
+            names_.append(matname)
+        o.data.polygons.foreach_set("material_index", [names_.index(matname)] * len(o.data.polygons))
+        o.data.update()
 
     missing, untargeted, gaps = [], [], []
+    for s in slots:
+        t = s["trait"]
+        if s.get("on") and not on.get(t):
+            gaps.append(f'{t}: no object named {s["on"]}...')
+        for v, mn in paint[t].items():
+            if mn not in bpy.data.materials:
+                gaps.append(f"{t}/{v}: no material named {mn}")
     for s in slots:
         t = s["trait"]
         for v in s["values"]:
             n = v["name"]
             if norm(n) in NONE:
                 continue
-            if t in recolour:
-                gaps += [f"{t}/{n}: {o.name} has no {n.lower()} material" for o, idx, _ in recolour[t] if n not in idx]
-                if not any(n in idx for _, idx, _ in recolour[t]) and n not in shown[t]:
-                    missing.append(f"{t}/{n}")
-            elif n not in shown[t] and n not in cols[t] and n not in mats[t] and n not in worlds[t]:
+            if t in on and n in paint[t]:
+                continue                   # a material on the body or eyes
+            if n not in shown[t] and n not in cols[t] and n not in mats[t] and n not in worlds[t]:
                 missing.append(f"{t}/{n}")
         if mats[t] and not targets[t] and not any(x[2] == t for x in tagged):
             untargeted.append(t)
@@ -185,23 +190,24 @@ def main():
             t = s["trait"]
             where = f'collection "{homes[t].name}"' if t in homes else "no collection"
             print(f"HAM: {t} ({where}): " + ", ".join(f"{v} = {', '.join(x.name for x in xs)}" for v, xs in shown[t].items()))
-            if t in recolour:
-                print(f"HAM: {t} recolours: " + ", ".join(o.name for o, _, _ in recolour[t]))
+            if t in on:
+                print(f"HAM: {t} paints {', '.join(o.name for o in on[t])}: " + ", ".join(f"{v} = {m}" for v, m in paint[t].items()))
             if t in homes:
                 lc = layer_of(bpy.context.view_layer.layer_collection, homes[t])
                 if lc and lc.exclude:
                     print(f'HAM: (collection "{homes[t].name}" is unticked in the outliner; the render ticks it back on)')
+    if gaps:
+        missing += gaps
     if missing or untargeted or opts["check"]:
         print("HAM: nothing in the scene for:" if missing else "HAM: every trait value has something in the scene.")
         for m in missing:
             print("   ", m)
-        for g in gaps:
-            print("    (", g, ")")
         for t in untargeted:
             print(f"HAM: there are {t}/... materials but none is on an object yet: put one {t}/... material on the slot it should swap")
-        if (missing or untargeted) and not opts["check"]:
-            print("HAM: fix these before rendering.")
-        return
+        if (missing or untargeted) and not opts["check"] and not opts["anyway"]:
+            print("HAM: fix these before rendering (or add --anyway to test-render without them).")
+        if opts["check"] or not opts["anyway"]:
+            return
 
     for t, home in homes.items():
         lc = layer_of(bpy.context.view_layer.layer_collection, home)
@@ -224,9 +230,10 @@ def main():
         chosen = rows[r]["traits"]
         for t in names:
             pick = chosen[t]
-            for value, things in shown[t].items():
+            keep = set(shown[t].get(pick, []))   # values can share an object (one hair in four colours)
+            for things in shown[t].values():
                 for x in things:
-                    off = value != pick
+                    off = x not in keep
                     if isinstance(x, bpy.types.Collection):
                         x.hide_render = x.hide_viewport = off
                     else:
@@ -234,12 +241,20 @@ def main():
                             o.hide_render = off
             for value, col in cols[t].items():
                 col.hide_render = col.hide_viewport = value != pick
-            for o, idx, faces in recolour.get(t, []):
-                if pick in idx:
-                    o.data.polygons.foreach_set("material_index", [idx[pick]] * len(faces))
-                else:
-                    o.data.polygons.foreach_set("material_index", faces)
-                o.data.update()
+            mn = paint[t].get(pick)
+            if t in on:
+                for o in on[t]:
+                    if mn:
+                        put(o, mn)
+                    else:
+                        o.data.polygons.foreach_set("material_index", faces0[o.name])
+                        o.data.update()
+            elif mn:
+                for x in shown[t].get(pick, []):
+                    objs = x.all_objects if isinstance(x, bpy.types.Collection) else [x]
+                    for o in objs:
+                        if o.type == "MESH":
+                            put(o, mn)
             mat = mats[t].get(pick)
             for o in targets[t]:
                 if mat and not o.material_slots:

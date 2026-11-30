@@ -1,5 +1,5 @@
 {
- "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. In Blender (see render_ham.py): each trait is a collection named after it (or \"collection\"), holding an object or sub-collection per value named after it (or \"blender\"); swap \"slots\" means the value is a material slot named with the colour on every mesh that has them. exclude: pairs like [\"Hair:Cap\", \"Headwear:Blue glasses\"] that must never appear together. Names are placeholders.",
+ "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. In Blender (see render_ham.py): each trait is a collection named after it (or \"collection\"), holding an object or sub-collection per value named after it (or \"blender\"); material: all faces of the value's object go on that material; on: the trait paints an object that is always there (Outfit the body, Glow the eyes). exclude: pairs like [\"Hair:Cap\", \"Headwear:Blue glasses\"] that must never appear together. Names are placeholders.",
  "supply": 1024,
  "slots": [
   {
@@ -19,12 +19,16 @@
    "trait": "Outfit",
    "game": "skin",
    "values": [
-    { "name": "Blue glow", "weight": 30, "unlocks": "rim" },
-    { "name": "Pearl", "weight": 25, "unlocks": "pearl" },
-    { "name": "Pink glass", "weight": 25, "unlocks": "pink" },
-    { "name": "Frost glass", "weight": 12, "unlocks": "frost" },
-    { "name": "Season 1", "weight": 8, "unlocks": "season" }
-   ]
+    { "name": "Ember", "weight": 20, "material": "glow body" },
+    { "name": "Blue glow", "weight": 18, "material": "glow blue", "unlocks": "rim" },
+    { "name": "Pink glow", "weight": 12, "material": "glow pink" },
+    { "name": "Yellow glow", "weight": 12, "material": "glow yellow" },
+    { "name": "Pearl", "weight": 12, "material": "Pearl", "unlocks": "pearl" },
+    { "name": "Pink glass", "weight": 12, "material": "Pink glass", "unlocks": "pink" },
+    { "name": "Frost glass", "weight": 9, "material": "Frost glass", "unlocks": "frost" },
+    { "name": "Season 1", "weight": 5, "material": "Season 1", "unlocks": "season" }
+   ],
+   "on": "female_generic"
   },
   {
    "slot": 2,
@@ -34,18 +38,25 @@
     { "name": "None", "weight": 45 },
     { "name": "K-7", "weight": 40, "unlocks": "k7", "effect": "double ammo (K-7 is everyone's standard rifle; holding this PFP doubles its bullets). Not wired into the game yet." },
     { "name": "Blinker", "weight": 15, "unlocks": "blinker" }
-   ],
-   "collection": "Guns"
+   ]
   },
   {
    "slot": 3,
    "trait": "Hair",
    "game": null,
    "values": [
-    { "name": "Short hair", "weight": 50, "blender": "original" },
-    { "name": "Cap", "weight": 20 },
-    { "name": "Paisley hat", "weight": 15, "blender": "1970s paisley -hat" },
-    { "name": "Bald", "weight": 15 }
+    { "name": "Short hair, orange", "weight": 16, "blender": "original", "material": "glow orange hair black " },
+    { "name": "Short hair, blue", "weight": 14, "blender": "original", "material": "glow blue hair black" },
+    { "name": "Short hair, pink", "weight": 12, "blender": "original", "material": "glow pink hair black" },
+    { "name": "Short hair, yellow", "weight": 10, "blender": "original", "material": "glow yellow hair black" },
+    { "name": "Cap", "weight": 16 },
+    { "name": "Paisley hat", "weight": 6, "blender": "1970s paisley -hat", "material": "hat paisley" },
+    { "name": "Paisley hat, ember", "weight": 3, "blender": "1970s paisley -hat", "material": "glow body" },
+    { "name": "Paisley hat, blue glow", "weight": 3, "blender": "1970s paisley -hat", "material": "glow blue" },
+    { "name": "Paisley hat, red", "weight": 2, "blender": "1970s paisley -hat", "material": "eyes red" },
+    { "name": "Paisley hat, blue", "weight": 2, "blender": "1970s paisley -hat", "material": "eyes blue" },
+    { "name": "Paisley hat, white", "weight": 1, "blender": "1970s paisley -hat", "material": "eyes white" },
+    { "name": "Bald", "weight": 13 }
    ]
   },
   {
@@ -76,14 +87,13 @@
    "trait": "Glow",
    "game": null,
    "values": [
-    { "name": "Blue", "weight": 22 },
-    { "name": "Pink", "weight": 20 },
-    { "name": "Yellow", "weight": 18 },
-    { "name": "Orange", "weight": 16 },
-    { "name": "Red", "weight": 14 },
-    { "name": "White", "weight": 10 }
+    { "name": "Red", "weight": 30, "material": "eyes red" },
+    { "name": "Blue", "weight": 25, "material": "eyes blue" },
+    { "name": "White", "weight": 20, "material": "eyes white" },
+    { "name": "Pink", "weight": 15, "material": "eyes pink" },
+    { "name": "Yellow", "weight": 10, "material": "eyes yellow" }
    ],
-   "swap": "slots"
+   "on": "high-poly"
   },
   {
    "slot": 7,
