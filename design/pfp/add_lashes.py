@@ -6,7 +6,7 @@ Safe to run again. It:
   - works out, for every point of the lash cards, how far along the lid it is (lash_s, 0..1) and how far from
     the root to the tip (lash_t, 0 at the lid, 1 at the tip), and stores them on the mesh. These go with it
     through the armature, so the pose doesn't matter;
-  - makes "lashes cutout": a copy of your "glow body lashes" (same glow) whose Alpha cuts the card into ~90
+  - makes "lashes cutout": a copy of your "glow body lashes" (same glow) whose Alpha cuts the card into ~55
     tapering strands per lid, each its own length, thick at the lid;
   - puts it on the lashes. "glow body lashes" stays in the file (fake user) if you want it back.
 Tweak in the material: "Strands" (how many per lid), "Thickness" and "Shortest" (the shortest lash, 0..1).
@@ -14,6 +14,7 @@ Tweak in the material: "Strands" (how many per lid), "Thickness" and "Shortest" 
 import bpy
 import bmesh
 import mathutils
+import mathutils.kdtree
 
 SRC, NEW = "glow body lashes", "lashes cutout"
 
@@ -22,19 +23,22 @@ def find(prefix):
     return next((o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith(prefix)), None)
 
 
-def coords(lashes, eyes):
+def coords(lashes, body):
     """lash_s along the lid and lash_t root (0) to tip (1), per vertex, from the shape of each card."""
     me = lashes.data
     bm = bmesh.new()
     bm.from_mesh(me)
     bm.verts.ensure_lookup_table()
     uv = bm.loops.layers.uv.active
-    # each eyeball's centre, in the lashes' space
-    to_l = lashes.matrix_world.inverted() @ eyes.matrix_world
-    centres = {}
-    for sign in (1, -1):
-        pts = [to_l @ v.co for v in eyes.data.vertices if (to_l @ v.co).x * sign > 0]
-        centres[sign] = sum(pts, mathutils.Vector()) / max(1, len(pts))
+    # her skin around the eyes, in the lashes' space: a lash's root sits on the lid, its tip stands off it
+    to_l = lashes.matrix_world.inverted() @ body.matrix_world
+    lo_b = mathutils.Vector([min(v.co[i] for v in bm.verts) for i in range(3)]) - mathutils.Vector((0.05, 0.05, 0.05))
+    hi_b = mathutils.Vector([max(v.co[i] for v in bm.verts) for i in range(3)]) + mathutils.Vector((0.05, 0.05, 0.05))
+    near = [p for p in (to_l @ v.co for v in body.data.vertices) if all(lo_b[i] <= p[i] <= hi_b[i] for i in range(3))]
+    skin = mathutils.kdtree.KDTree(max(1, len(near)))
+    for i, p in enumerate(near):
+        skin.insert(p, i)
+    skin.balance()
     s = [0.0] * len(bm.verts)
     t = [0.0] * len(bm.verts)
     seen = set()
@@ -51,8 +55,7 @@ def coords(lashes, eyes):
             stack += [e.other_vert(x) for e in x.link_edges]
         u = {x.index: x.link_loops[0][uv].uv.x for x in card}   # U runs along the lid
         lo, hi = min(u.values()), max(u.values())
-        c = centres[1 if sum(x.co.x for x in card) > 0 else -1]
-        d = {x.index: (x.co - c).length for x in card}          # root near the eyeball, tip farther out
+        d = {x.index: skin.find(x.co)[2] for x in card}       # root on the eyelid skin, tip away from it
         bins = {}
         for x in card:
             bins.setdefault(min(15, int((u[x.index] - lo) / max(1e-6, hi - lo) * 16)), []).append(x.index)
@@ -110,9 +113,9 @@ def material():
     X = -1900
     sa = node("ShaderNodeAttribute", X, 200, attribute_name="lash_s").outputs["Fac"]
     ta = node("ShaderNodeAttribute", X, -100, attribute_name="lash_t").outputs["Fac"]
-    strands = value("Strands", 90.0, X, 400)
-    thick = value("Thickness", 0.55, X, 500)
-    short = value("Shortest", 0.45, X, 600)
+    strands = value("Strands", 55.0, X, 400)
+    thick = value("Thickness", 0.95, X, 500)
+    short = value("Shortest", 0.65, X, 600)
     k = math("MULTIPLY", X + 200, 250, sa, strands)
     idx = math("FLOOR", X + 400, 300, k)
     frac = math("FRACT", X + 400, 200, k)
@@ -138,11 +141,11 @@ def material():
 
 
 def main():
-    lashes, eyes = find("eyelashes"), find("high-poly")
-    if not lashes or not eyes:
-        print("HAM: lashes or eyes not found (looking for objects named eyelashes... and high-poly...)")
+    lashes, body = find("eyelashes"), find("female_generic")
+    if not lashes or not body:
+        print("HAM: lashes or body not found (looking for objects named eyelashes... and female_generic...)")
         return
-    coords(lashes, eyes)
+    coords(lashes, body)
     m = material()
     for slot in lashes.material_slots:
         if slot.material is None or slot.material.name == SRC:

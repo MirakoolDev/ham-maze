@@ -1,5 +1,5 @@
 {
- "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. In Blender (see render_ham.py): each trait is a collection named after it (or \"collection\"), holding an object or sub-collection per value named after it (or \"blender\"); material: all faces of the value's object go on that material; on: the trait paints an object that is always there (Outfit the body, Glow the eyes). exclude: pairs like [\"Hair:Cap\", \"Headwear:Blue glasses\"] that must never appear together. Names are placeholders.",
+ "_note": "Trait list for the 1,024 HAM PFP polaroids (chest-up portraits). Slot order is fixed by the contract (8 one-byte slots); value ids are the array index. weight = how often it comes up. game = what the trait does in the game; unlocks = the game's id for that skin or gun. In Blender (see render_ham.py): each trait is a collection named after it (or \"collection\"), holding an object or sub-collection per value named after it (or \"blender\"); material: all faces of the value's object go on that material; on: the trait paints an object that is always there (Outfit the body, Glow the eyes). exclude: pairs that never appear together. Here: colour clashes (her rim on a room of its own colour disappears; hot pink next to red or orange vibrates; the red paisley vanishes in the red room). Names are placeholders.",
  "supply": 1024,
  "slots": [
   {
@@ -98,6 +98,7 @@
   {
    "slot": 7,
    "trait": "Perk",
+   "stage": "frame",
    "game": "perk",
    "values": [
     { "name": "None", "weight": 55, "boostBps": 0 },
@@ -107,5 +108,26 @@
    ]
   }
  ],
- "exclude": []
+ "exclude": [
+  ["Room:Red Room", "Outfit:Ember"],
+  ["Room:Dunes", "Outfit:Ember"],
+  ["Room:Dunes", "Outfit:Yellow glow"],
+  ["Room:Pool", "Outfit:Blue glow"],
+  ["Room:Pool", "Outfit:Frost glass"],
+  ["Room:Iris", "Outfit:Pink glass"],
+  ["Room:Dunes", "Outfit:Pearl"],
+  ["Room:Dusk", "Outfit:Pearl"],
+  ["Room:Red Room", "Outfit:Pink glow"],
+  ["Room:Red Room", "Outfit:Pink glass"],
+  ["Outfit:Pink glow", "Glow:Red"],
+  ["Outfit:Pink glass", "Glow:Red"],
+  ["Outfit:Ember", "Glow:Pink"],
+  ["Outfit:Pink glow", "Hair:Short hair, orange"],
+  ["Outfit:Ember", "Hair:Short hair, pink"],
+  ["Outfit:Pink glow", "Hair:Paisley hat, ember"],
+  ["Outfit:Ember", "Hair:Paisley hat, red"],
+  ["Room:Red Room", "Hair:Paisley hat"],
+  ["Room:Red Room", "Hair:Paisley hat, red"],
+  ["Room:Red Room", "Hair:Paisley hat, ember"]
+ ]
 }

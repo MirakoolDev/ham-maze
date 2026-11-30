@@ -24,7 +24,7 @@ The order of the 8 traits is fixed by the contract:
 | 4 | Headwear | meshes fitted once to her head, collections | looks only |
 | 5 | Face | 2D stickers on planes in front of the face, collections | looks only |
 | 6 | Glow | rim lights (collections) + eye material | looks only |
-| 7 | Perk | frame finish (material) + a stamp on the bottom strip (collections) | point boost |
+| 7 | Perk | the polaroid card and stamp, drawn after the render by `frame.py` | point boost |
 
 Every PFP also gives one free run a day. Her pose and the camera never change, so anything fitted to her once fits
 all 1,024. Assets to swap between us (stickers, stamps, models) go in `design/pfp/assets/`.
@@ -63,14 +63,16 @@ nose and mouth: one plane each, just in front of her face, scaled in camera view
    ```
    blender ham_pfp.blend --background --python design/pfp/render_ham.py -- --check
    ```
-4. **Test a few:** `... render_ham.py -- --rows 0-9 --preview` (small, fast). Then render everything:
-   `... render_ham.py --`. A stopped render picks up where it left off.
+4. **Test a few:** `... render_ham.py -- --rows 0-9 --preview` (small, fast; add `--anyway` while values are still
+   missing). Then render everything: `... render_ham.py --`. A stopped render picks up where it left off.
+   **Then the casing:** `python design/pfp/frame.py --sheet` puts every render in its polaroid in `framed/`. The Perk
+   decides the card (bone, pearl, holographic) and the stamp; that's drawn here, not in Blender.
 5. **Lock it in.** Once you're happy, `out/rows.json` must not change. Its `hash` (also in `summary.txt`) goes into the
-   contract at deploy as `HAM_PFP_TRAITS_HASH`. Upload the renders folder to IPFS.
+   contract at deploy as `HAM_PFP_TRAITS_HASH`. Upload the `framed/` folder to IPFS.
 6. **After the launch and reveal**, read `offset` from the contract on Etherscan, then:
 
    ```
-   node design/pfp/generate.mjs metadata --offset <offset> --image ipfs://<renders CID>/
+   node design/pfp/generate.mjs metadata --offset <offset> --image ipfs://<framed CID>/
    ```
 
    Upload `out/metadata/` and set the contract's base URI to `ipfs://<metadata CID>/`.

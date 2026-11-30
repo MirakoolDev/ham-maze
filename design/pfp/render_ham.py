@@ -100,7 +100,8 @@ def main():
     data = json.load(open(os.path.join(HERE, "out", "rows.json"), encoding="utf-8"))
     rows = data["rows"]
     scene = bpy.context.scene
-    slots = [s for s in traits["slots"] if s.get("visual", True)]
+    # Perk is the polaroid casing, drawn after the render by frame.py, not in Blender
+    slots = [s for s in traits["slots"] if s.get("visual", True) and s.get("stage") != "frame"]
     names = [s["trait"] for s in slots]
 
     # the older "Trait/Value" convention

@@ -100,7 +100,7 @@ function traits() {
 function metadata() {
   const offset = Number(opt('offset')), image = opt('image');
   if (!Number.isInteger(offset) || offset < 0 || offset >= SUPPLY) throw new Error('--offset <0..1023> (HamPfp.offset())');
-  if (!image) throw new Error('--image <base>, e.g. ipfs://<renders CID>/');
+  if (!image) throw new Error('--image <base>, e.g. ipfs://<framed CID>/');
   const { rows, hash } = JSON.parse(fs.readFileSync(path.join(OUT, 'rows.json'), 'utf8'));
   const table = fs.readFileSync(path.join(OUT, 'traits.bin'));
   if (keccak256(table) !== hash) throw new Error('traits.bin no longer matches rows.json');
