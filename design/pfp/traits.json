@@ -17,9 +17,10 @@
    { "name": "Season 1", "weight": 8, "unlocks": "season" }
   ] },
   { "slot": 2, "trait": "Back", "game": "gun", "values": [
-   { "name": "None", "weight": 45 },
-   { "name": "K-7", "weight": 40, "unlocks": "k7", "effect": "double ammo (K-7 is everyone's standard rifle; holding this PFP doubles its bullets). Not wired into the game yet." },
-   { "name": "Blinker", "weight": 15, "unlocks": "blinker" }
+   { "name": "None", "weight": 42 },
+   { "name": "K-7", "weight": 34, "unlocks": "k7", "effect": "double ammo (K-7 is everyone's standard rifle; holding this PFP doubles its bullets). Not wired into the game yet." },
+   { "name": "Blinker", "weight": 12, "unlocks": "blinker" },
+   { "name": "Frost", "weight": 12, "unlocks": "frostrifle" }
   ] },
   { "slot": 3, "trait": "Hair", "game": null, "values": [
    { "name": "Black", "weight": 25 },

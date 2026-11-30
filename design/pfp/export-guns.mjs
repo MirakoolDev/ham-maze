@@ -2,7 +2,7 @@
 //
 //   node design/pfp/export-guns.mjs
 //
-// Writes design/pfp/assets/guns/<id>.glb: k7 (the standard rifle), blinker (the other rifle), and the
+// Writes design/pfp/assets/guns/<id>.glb: k7 (the standard rifle), blinker and frostrifle (the other rifles), and the
 // pistols and Freeze's beacon too, built by the same code the game uses (src/gunmodel.js, src/nftguns.js).
 // Units are metres, barrel along -Y in Blender (glTF's -Z), as the game holds them. The muzzle flash and the
 // fine grain textures are left out (they're drawn on a canvas in the browser); colours and glows come across.

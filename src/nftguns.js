@@ -7,7 +7,7 @@
 // Units: metres. Barrel along -z, up +y, like the K-7 (src/gunmodel.js).
 //  - Freeze is not a gun: a hand-held frost beacon (a rounded column with a glass chamber on top, a crystal
 //    glowing inside), held in one hand like a pistol's grip;
-//  - the rifles (Blinker) keep the K-7's measurements where hands and shoulder go: its grip,
+//  - the rifles (Blinker, Frost) keep the K-7's measurements where hands and shoulder go: its grip,
 //    the stock butt about 38 cm behind it, the support hand on a handguard the K-7's size and place;
 //  - the pistols (Marker, Pulse, Snare) are handgun size: a 2.6 cm grip her fingers wrap, a body about
 //    4.2 cm wide, no stock nub (it would sit on her wrist).
@@ -23,6 +23,9 @@ export const NFT_GUNS = {
     act: { every: 0.32, kick: 0.7, reload: 'shake', reloadT: 1.1 } },
   frost: { name: 'Freeze', kind: 'pistol', device: true, body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0,
     act: { every: 1.0, kick: 0.5, reload: 'self', reloadT: 1.3 } },
+  // the Frost dart rifle: Freeze's old body, back as its own rifle (a PFP's Back trait unlocks it)
+  frostrifle: { name: 'Frost', kind: 'rifle', body: ['#ffffff', '#dcf1ff', '#94bfdf'], metal: ['#f4fbff', '#c6e2f4', '#7fa7c6'], grip: ['#eef8ff', '#a9d4f2', '#6d9cc2'], accent: '#5fd0ff', glow: '#9fe6ff', barrel: 0.42,
+    act: { every: 0.24, kick: 0.7, reload: 'rifle' } },
   pulse: { name: 'Pulse', kind: 'pistol', body: ['#fbf8ff', '#ddd2fb', '#9e90d6'], metal: ['#f6f3ff', '#d4ccf2', '#8f86c0'], grip: ['#f4efff', '#bfb0f0', '#7d6fbd'], accent: '#b58cff', glow: '#cdb0ff', barrel: 0.06,
     act: { every: 0.55, kick: 1.4, reload: 'self', reloadT: 1.3 } },
   blinker: { name: 'Blinker', kind: 'rifle', body: ['#fffaf4', '#f6dcd2', '#c6a1b4'], metal: ['#fffaf0', '#f1dcc4', '#c49a7c'], grip: ['#f3f0ff', '#c9c3ef', '#8b84bd'], accent: '#ff7a2e', glow: '#ff9a5c', barrel: 0.3, pearl: true,
@@ -226,7 +229,7 @@ export function buildNftGun(id) {
       paintMesh.scale.y = 1 + 0.06 * Math.sin(t * 3.2) - 0.15 * fire;
     });
     muzzleZ = bEnd - 0.008;
-  } else if (id === 'frost') {
+  } else if (id === 'frost' || id === 'frostrifle') {
     // three ice crystals on the top, glowing from inside: they turn slowly and bob; a shot flares and spins them
     const crystals = [];
     for (let i = 0; i < 3; i++) {
