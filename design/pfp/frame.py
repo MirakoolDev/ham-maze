@@ -3,6 +3,7 @@
     python design/pfp/frame.py                 frames every render in design/pfp/renders/ to design/pfp/framed/
     python design/pfp/frame.py --rows 0-9      just those rows
     python design/pfp/frame.py --sheet         also writes framed/sheet.png, the first 24 side by side
+    python design/pfp/frame.py --cover         writes framed/cover.png, the sealed polaroid everyone sees before reveal
     --in <folder> / --out <folder>             read renders from / write polaroids to somewhere else
 
 Each polaroid is the render (square) on a paper card: an even border on three sides and the deep strip at the
@@ -13,7 +14,7 @@ bottom. The Perk trait (traits.json, "stage": "frame") decides the card and the 
     +15% points   holographic paper, the orange stamp
     Home key      black paper, the key stamp (the 8 that give a free run every day)
 The stamps are assets/perk-*.png (node design/pfp/stickers.mjs). No numbers are printed: rows aren't token ids.
-Every card carries the note "Jordy in HAM" on the left of the strip, in the brand's hand-drawn font (assets/bread-island.otf):
+Every card carries the note "Jordy in HAM" in the middle of the strip, in the brand's hand-drawn font (assets/bread-island.otf):
 pen-blue ink on the light cards, white ink on the black ones.
 Upload framed/ (not renders/) and pass its CID to generate.mjs metadata --image.
 """
@@ -111,10 +112,33 @@ def framed(render, tier):
         photo = photo.crop((l, t, l + side, t + side)).resize((PHOTO, PHOTO), Image.LANCZOS)
     c.paste(photo, (SIDE, SIDE))
     n = note(tier)
-    c.paste(n, (SIDE + round(PHOTO * 6 / 440), SIDE + PHOTO + (STRIP - SIDE - n.height) // 2 + round(PHOTO * 2 / 440)), n)
+    c.paste(n, ((W - n.width) // 2, SIDE + PHOTO + (STRIP - SIDE - n.height) // 2 + round(PHOTO * 2 / 440)), n)
     if tier:
         s = stamp(tier)
         c.paste(s, (W - s.width - round(PHOTO * 4 / 440), SIDE + PHOTO + round(PHOTO * 2 / 440) - round(s.height * 0.08)), s)
+    return c
+
+
+def cover():
+    """the sealed polaroid: bone card, the photo still undeveloped (the grey-green of instant film before it
+    comes up), a faint warm bloom where the picture is starting, and the note."""
+    c = card(None).copy()
+    a = Image.new("RGB", (PHOTO, PHOTO))
+    px = a.load()
+    for y in range(0, PHOTO, 4):
+        for x in range(0, PHOTO, 4):
+            d = math.hypot(x - PHOTO * 0.5, y - PHOTO * 0.46) / (PHOTO * 0.7)
+            t = max(0.0, 1 - d)
+            col = (round(46 + 40 * t * t), round(52 + 30 * t * t), round(54 + 26 * t * t))
+            for yy in range(4):
+                for xx in range(4):
+                    px[x + xx, y + yy] = col
+    a = a.filter(ImageFilter.GaussianBlur(30))
+    grain = Image.effect_noise((PHOTO, PHOTO), 18).convert("RGB")
+    a = Image.blend(a, Image.composite(a, grain, Image.new("L", (PHOTO, PHOTO), 236)), 0.5)
+    c.paste(a, (SIDE, SIDE))
+    n = note(None)
+    c.paste(n, ((W - n.width) // 2, SIDE + PHOTO + (STRIP - SIDE - n.height) // 2 + round(PHOTO * 2 / 440)), n)
     return c
 
 
@@ -134,6 +158,10 @@ def main():
         a, _, b = args[args.index("--rows") + 1].partition("-")
         pick = range(int(a), int(b or a) + 1)
     os.makedirs(OUT, exist_ok=True)
+    if "--cover" in args:
+        cover().save(os.path.join(OUT, "cover.png"), optimize=True)
+        print("wrote", os.path.join(OUT, "cover.png"))
+        return
     done = []
     for r in pick:
         src = os.path.join(RENDERS, f"{r:04d}.png")

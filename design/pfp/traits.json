@@ -14,7 +14,9 @@
     { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" },
     { "name": "White", "weight": 24 },
     { "name": "Black", "weight": 12 },
-    { "name": "Maze", "weight": 22 }
+    { "name": "Maze", "weight": 14 },
+    { "name": "Maze bend", "weight": 12 },
+    { "name": "Maze low", "weight": 12 }
    ]
   },
   {
@@ -90,10 +92,10 @@
    "trait": "Glow",
    "game": null,
    "values": [
-    { "name": "Red", "weight": 30, "material": "eyes red" },
-    { "name": "Blue", "weight": 25, "material": "eyes blue" },
-    { "name": "White", "weight": 20, "material": "eyes white" },
-    { "name": "Pink", "weight": 15, "material": "eyes pink" },
+    { "name": "Red", "weight": 20, "material": "eyes red" },
+    { "name": "Blue", "weight": 18, "material": "eyes blue" },
+    { "name": "White", "weight": 40, "material": "eyes white" },
+    { "name": "Pink", "weight": 12, "material": "eyes pink" },
     { "name": "Yellow", "weight": 10, "material": "eyes yellow" }
    ],
    "on": "high-poly"
@@ -141,6 +143,8 @@
   ["Hair:Cap", "Headwear:Clear glasses"],
   ["Hair:Cap", "Headwear:Dark glasses"],
   ["Room:White", "Outfit:Pearl"],
+  ["Room:White", "Outfit:Pink glass"],
+  ["Room:White", "Outfit:Frost glass"],
   ["Room:Red Room", "Earring:Red"],
   ["Room:Dunes", "Headwear:Orange glasses"],
   ["Outfit:Ember", "Headwear:Orange glasses"],
