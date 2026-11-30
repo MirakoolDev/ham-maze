@@ -79,9 +79,7 @@
     { "name": "None", "weight": 40 },
     { "name": "Band-aid", "weight": 24 },
     { "name": "Blush strokes", "weight": 18 },
-    { "name": "Shapes", "weight": 6 },
-    { "name": "Shapes 2", "weight": 6 },
-    { "name": "Shapes 3", "weight": 6 }
+    { "name": "Shapes", "weight": 6 }
    ]
   },
   {
