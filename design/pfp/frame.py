@@ -13,6 +13,8 @@ bottom. The Perk trait (traits.json, "stage": "frame") decides the card and the 
     +15% points   holographic paper, the orange stamp
     Home key      black paper, the key stamp (the 8 that give a free run every day)
 The stamps are assets/perk-*.png (node design/pfp/stickers.mjs). No numbers are printed: rows aren't token ids.
+Every card carries the note "Jordy in HAM" on the left of the strip, in the brand's hand-drawn font (assets/bread-island.otf):
+pen-blue ink on the light cards, white ink on the black ones.
 Upload framed/ (not renders/) and pass its CID to generate.mjs metadata --image.
 """
 import json
@@ -20,7 +22,7 @@ import math
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RENDERS, OUT, ASSETS = os.path.join(HERE, "renders"), os.path.join(HERE, "framed"), os.path.join(HERE, "assets")
@@ -76,6 +78,20 @@ def card(tier):
 
 
 CARDS, STAMPS = {}, {}
+NOTE = "Jordy in HAM"
+FONT = os.path.join(HERE, "..", "..", "assets", "bread-island.otf")
+
+
+def note(tier):
+    """the handwritten note, a little tilted, on a transparent layer; cached per ink."""
+    ink = (238, 232, 244) if tier == "key" else (36, 40, 82)
+    if ink not in STAMPS:
+        f = ImageFont.truetype(FONT, round(PHOTO * 30 / 440))
+        l, t, r, b = f.getbbox(NOTE)
+        layer = Image.new("RGBA", (r - l + 40, b - t + 40), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).text((20 - l, 20 - t), NOTE, font=f, fill=ink + (230,))
+        STAMPS[ink] = layer.rotate(3, resample=Image.BICUBIC, expand=True)
+    return STAMPS[ink]
 
 
 def stamp(tier):
@@ -94,6 +110,8 @@ def framed(render, tier):
         l, t = (photo.width - side) // 2, (photo.height - side) // 2
         photo = photo.crop((l, t, l + side, t + side)).resize((PHOTO, PHOTO), Image.LANCZOS)
     c.paste(photo, (SIDE, SIDE))
+    n = note(tier)
+    c.paste(n, (SIDE + round(PHOTO * 6 / 440), SIDE + PHOTO + (STRIP - SIDE - n.height) // 2 + round(PHOTO * 2 / 440)), n)
     if tier:
         s = stamp(tier)
         c.paste(s, (W - s.width - round(PHOTO * 4 / 440), SIDE + PHOTO + round(PHOTO * 2 / 440) - round(s.height * 0.08)), s)

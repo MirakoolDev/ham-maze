@@ -11,7 +11,10 @@
     { "name": "Dusk", "weight": 22, "top": "#7c9fd9", "bottom": "#f4d0bb" },
     { "name": "Pool", "weight": 22, "top": "#58b8b0", "bottom": "#d7efe9" },
     { "name": "Iris", "weight": 20, "top": "#9985de", "bottom": "#f3d1e4" },
-    { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" }
+    { "name": "Dunes", "weight": 16, "top": "#d99770", "bottom": "#f7e5d4" },
+    { "name": "White", "weight": 24 },
+    { "name": "Black", "weight": 12 },
+    { "name": "Maze", "weight": 22 }
    ]
   },
   {
@@ -133,6 +136,11 @@
   }
  ],
  "exclude": [
+  ["Hair:Cap", "Headwear:Rimless glasses"],
+  ["Hair:Cap", "Headwear:Orange glasses"],
+  ["Hair:Cap", "Headwear:Clear glasses"],
+  ["Hair:Cap", "Headwear:Dark glasses"],
+  ["Room:White", "Outfit:Pearl"],
   ["Room:Red Room", "Earring:Red"],
   ["Room:Dunes", "Headwear:Orange glasses"],
   ["Outfit:Ember", "Headwear:Orange glasses"],
