@@ -9,15 +9,17 @@ pragma solidity 0.8.26;
 /// never reads this contract itself: the referee reads `traitsOf` here when it signs a run, and signs
 /// the holder's perks into it. So perks follow whoever holds the PFP on Ethereum, with no bridging.
 ///
-/// Launch: all 1,024 IDs (1 to 1,024, in order, as FWAIR wants) are minted at deploy to one wallet,
-/// which deposits the range into the FWAIR escrow. The mint is a single EIP-2309 event, not 1,024
-/// writes, so deploying costs about as much as deploying any NFT contract.
+/// Launch: a public mint at a flat `price` (about $2 in ETH; the owner can move it with the ETH price),
+/// IDs 1 to 1,024 in order, at most `maxPerWallet` each. The owner can also mint some (giveaways) and can
+/// end the mint early, which caps the collection at what was minted. The mint money stays here until
+/// the owner withdraws it. Trading is anywhere (OpenSea picks it up from the Transfer events).
 ///
 /// Fair reveal: the trait table (8 bytes per PFP, 8,192 in all) is fixed before launch by
 /// `traitsHash`, a hash published at deploy, so it can't be edited after anyone backs. Which PFP gets
 /// which row is only decided at reveal, by a block hash nobody knows when the reveal is requested:
 /// PFP #n gets row (n - 1 + offset) % 1024, and its image is that row's render. The owner can upload
-/// the table any time before, but can't pick the offset.
+/// the table any time before, but can't pick the offset. The reveal waits until the mint is over (sold
+/// out or ended), so nobody can mint the next ID knowing what it is.
 contract HamPfp {
     uint256 public constant SUPPLY = 1024;
     uint256 public constant ROW = 8; // trait slots per PFP, one byte each
@@ -31,8 +33,13 @@ contract HamPfp {
 
     /// keccak256 of the full 8,192-byte trait table, fixed at deploy.
     bytes32 public immutable traitsHash;
-    /// The wallet that received all 1,024 at deploy (it deposits them into FWAIR).
-    address public immutable minter;
+
+    uint256 public minted; // IDs 1..minted exist
+    uint256 public price; // wei per PFP
+    uint256 public maxPerWallet;
+    bool public mintOpen;
+    bool public mintEnded; // for good: sold out, or ended by the owner
+    mapping(address => uint256) public mintedBy;
 
     address[] internal _traitChunks; // the uploaded table, stored as contract code
     uint256 public traitsUploaded; // bytes uploaded so far
@@ -47,13 +54,12 @@ contract HamPfp {
     address public royaltyReceiver;
     uint96 public royaltyBps;
 
-    mapping(uint256 => address) private _owner; // 0 = never moved: still the minter's
+    mapping(uint256 => address) private _owner;
     mapping(address => uint256) private _balance;
     mapping(uint256 => address) private _approved;
     mapping(address => mapping(address => bool)) private _operator;
 
     event Transfer(address indexed from, address indexed to, uint256 indexed tokenId);
-    event ConsecutiveTransfer(uint256 indexed fromTokenId, uint256 toTokenId, address indexed fromAddress, address indexed toAddress);
     event Approval(address indexed owner, address indexed approved, uint256 indexed tokenId);
     event ApprovalForAll(address indexed owner, address indexed operator, bool approved);
     event BatchMetadataUpdate(uint256 fromTokenId, uint256 toTokenId);
@@ -62,6 +68,9 @@ contract HamPfp {
     event Revealed(uint256 offset);
     event MetadataLocked();
     event RoyaltySet(address receiver, uint96 bps);
+    event MintSet(uint256 price, uint256 maxPerWallet, bool open);
+    event MintEnded(uint256 supply);
+    event Withdrawn(address to, uint256 amount);
     event OwnershipTransferStarted(address indexed from, address indexed to);
     event OwnershipTransferred(address indexed from, address indexed to);
 
@@ -80,23 +89,96 @@ contract HamPfp {
     error TooEarly();
     error Locked();
     error RoyaltyTooHigh();
+    error MintClosed();
+    error SoldOut();
+    error WalletCap();
+    error WrongPrice();
+    error MintNotOver();
+    error SendFailed();
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
         _;
     }
 
-    constructor(string memory name_, string memory symbol_, address owner_, address minter_, bytes32 traitsHash_, string memory placeholderURI_) {
-        if (owner_ == address(0) || minter_ == address(0)) revert ZeroAddress();
+    constructor(
+        string memory name_,
+        string memory symbol_,
+        address owner_,
+        bytes32 traitsHash_,
+        string memory placeholderURI_,
+        uint256 price_,
+        uint256 maxPerWallet_
+    ) {
+        if (owner_ == address(0)) revert ZeroAddress();
         name = name_;
         symbol = symbol_;
         owner = owner_;
-        minter = minter_;
         traitsHash = traitsHash_;
         placeholderURI = placeholderURI_;
-        _balance[minter_] = SUPPLY;
+        price = price_;
+        maxPerWallet = maxPerWallet_;
         emit OwnershipTransferred(address(0), owner_);
-        emit ConsecutiveTransfer(1, SUPPLY, address(0), minter_);
+        emit MintSet(price_, maxPerWallet_, false);
+    }
+
+    // ── mint ─────────────────────────────────────────────────────────────────────
+    /// @notice Mint `qty` PFPs at `price` each, the next IDs in order. Pay exactly price * qty.
+    function mint(uint256 qty) external payable {
+        if (!mintOpen || mintEnded) revert MintClosed();
+        if (msg.value != price * qty) revert WrongPrice();
+        if (mintedBy[msg.sender] + qty > maxPerWallet) revert WalletCap();
+        mintedBy[msg.sender] += qty;
+        _mint(msg.sender, qty);
+    }
+
+    /// @notice The owner mints `qty` to `to` for free (giveaways, the team). Counts toward the 1,024.
+    function ownerMint(address to, uint256 qty) external onlyOwner {
+        if (mintEnded) revert MintClosed();
+        if (to == address(0)) revert ZeroAddress();
+        _mint(to, qty);
+    }
+
+    function setMint(uint256 price_, uint256 maxPerWallet_, bool open) external onlyOwner {
+        if (mintEnded) revert MintClosed();
+        price = price_;
+        maxPerWallet = maxPerWallet_;
+        mintOpen = open;
+        emit MintSet(price_, maxPerWallet_, open);
+    }
+
+    /// @notice End the mint for good, keeping the collection at what was minted. Lets the reveal run.
+    function endMint() external onlyOwner {
+        if (mintEnded) revert MintClosed();
+        mintEnded = true;
+        mintOpen = false;
+        emit MintEnded(minted);
+    }
+
+    /// @notice Send the mint money to `to`.
+    function withdraw(address payable to) external onlyOwner {
+        if (to == address(0)) revert ZeroAddress();
+        uint256 amount = address(this).balance;
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) revert SendFailed();
+        emit Withdrawn(to, amount);
+    }
+
+    function _mint(address to, uint256 qty) internal {
+        if (qty == 0) revert WrongPrice();
+        if (minted + qty > SUPPLY) revert SoldOut();
+        uint256 first = minted + 1;
+        minted += qty;
+        _balance[to] += qty;
+        for (uint256 id = first; id < first + qty; ++id) {
+            _owner[id] = to;
+            emit Transfer(address(0), to, id);
+        }
+        if (minted == SUPPLY) {
+            mintEnded = true;
+            mintOpen = false;
+            emit MintEnded(SUPPLY);
+        }
     }
 
     // ── traits and reveal ────────────────────────────────────────────────────────
@@ -122,6 +204,7 @@ contract HamPfp {
     /// aged out (more than 256 blocks) before anyone called `reveal`.
     function requestReveal() external onlyOwner {
         if (revealed) revert AlreadyRevealed();
+        if (!mintEnded) revert MintNotOver();
         if (revealBlock != 0 && block.number <= revealBlock + 256) revert TooEarly();
         revealBlock = block.number + REVEAL_WAIT;
         emit RevealRequested(revealBlock);
@@ -166,7 +249,7 @@ contract HamPfp {
         ids = new uint256[](n);
         traits = new bytes(n * ROW);
         uint256 found;
-        for (uint256 id = 1; id <= SUPPLY && found < n; ++id) {
+        for (uint256 id = 1; id <= minted && found < n; ++id) {
             if (_ownerOf(id) != holder) continue;
             ids[found] = id;
             bytes8 t = traitsOf(id);
@@ -177,7 +260,7 @@ contract HamPfp {
 
     // ── metadata ─────────────────────────────────────────────────────────────────
     function tokenURI(uint256 tokenId) external view returns (string memory) {
-        if (tokenId == 0 || tokenId > SUPPLY) revert NoSuchToken();
+        if (tokenId == 0 || tokenId > minted) revert NoSuchToken();
         if (!revealed || bytes(baseURI).length == 0) return placeholderURI;
         return string.concat(baseURI, _toString(tokenId), ".json");
     }
@@ -215,8 +298,8 @@ contract HamPfp {
     }
 
     // ── ERC-721 ──────────────────────────────────────────────────────────────────
-    function totalSupply() external pure returns (uint256) {
-        return SUPPLY;
+    function totalSupply() external view returns (uint256) {
+        return minted;
     }
 
     function balanceOf(address holder) external view returns (uint256) {
@@ -225,7 +308,7 @@ contract HamPfp {
     }
 
     function ownerOf(uint256 tokenId) public view returns (address) {
-        if (tokenId == 0 || tokenId > SUPPLY) revert NoSuchToken();
+        if (tokenId == 0 || tokenId > minted) revert NoSuchToken();
         return _ownerOf(tokenId);
     }
 
@@ -297,9 +380,8 @@ contract HamPfp {
     }
 
     // ── internals ────────────────────────────────────────────────────────────────
-    function _ownerOf(uint256 tokenId) internal view returns (address o) {
-        o = _owner[tokenId];
-        if (o == address(0)) o = minter;
+    function _ownerOf(uint256 tokenId) internal view returns (address) {
+        return _owner[tokenId];
     }
 
     function _table() internal view returns (bytes memory out) {

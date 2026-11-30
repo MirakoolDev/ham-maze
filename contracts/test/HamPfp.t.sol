@@ -4,7 +4,7 @@ pragma solidity 0.8.26;
 import {Test} from "forge-std/Test.sol";
 import {HamPfp} from "../src/HamPfp.sol";
 
-contract Escrow {
+contract Market {
     function onERC721Received(address, address, uint256, bytes calldata) external pure returns (bytes4) {
         return this.onERC721Received.selector;
     }
@@ -13,8 +13,9 @@ contract Escrow {
 contract HamPfpTest is Test {
     HamPfp pfp;
     address owner = makeAddr("owner");
-    address artist = makeAddr("artist");
     address alice = makeAddr("alice");
+    address bob = makeAddr("bob");
+    uint256 constant PRICE = 0.0008 ether; // about $2
     bytes table;
 
     function setUp() public {
@@ -22,7 +23,19 @@ contract HamPfpTest is Test {
         for (uint256 i; i < 1024; ++i) {
             for (uint256 j; j < 8; ++j) table[i * 8 + j] = bytes1(uint8((i * (j + 3) + j) % 251));
         }
-        pfp = new HamPfp("HAM", "HAM", owner, artist, keccak256(table), "ipfs://sealed.json");
+        pfp = new HamPfp("HAM", "HAM", owner, keccak256(table), "ipfs://sealed.json", PRICE, 10);
+        vm.deal(alice, 1 ether);
+        vm.deal(bob, 1 ether);
+    }
+
+    function _open() internal {
+        vm.prank(owner);
+        pfp.setMint(PRICE, 10, true);
+    }
+
+    function _mintAll() internal {
+        vm.prank(owner);
+        pfp.ownerMint(owner, 1024);
     }
 
     function _upload() internal {
@@ -45,43 +58,128 @@ contract HamPfpTest is Test {
         pfp.reveal();
     }
 
-    function test_allThousandStartWithTheMinterInOrder() public view {
-        assertEq(pfp.totalSupply(), 1024);
-        assertEq(pfp.balanceOf(artist), 1024);
-        assertEq(pfp.ownerOf(1), artist);
-        assertEq(pfp.ownerOf(1024), artist);
+    function test_mintGivesTheNextIdsInOrder() public {
+        _open();
+        vm.prank(alice);
+        pfp.mint{value: PRICE * 3}(3);
+        vm.prank(bob);
+        pfp.mint{value: PRICE}(1);
+        assertEq(pfp.totalSupply(), 4);
+        assertEq(pfp.ownerOf(1), alice);
+        assertEq(pfp.ownerOf(3), alice);
+        assertEq(pfp.ownerOf(4), bob);
+        assertEq(pfp.balanceOf(alice), 3);
+        assertEq(address(pfp).balance, PRICE * 4);
     }
 
-    function test_noTokenZeroOrPastTheEnd() public {
+    function test_mintRules() public {
+        vm.prank(alice);
+        vm.expectRevert(HamPfp.MintClosed.selector);
+        pfp.mint{value: PRICE}(1); // not open yet
+        _open();
+        vm.startPrank(alice);
+        vm.expectRevert(HamPfp.WrongPrice.selector);
+        pfp.mint{value: PRICE - 1}(1);
+        vm.expectRevert(HamPfp.WrongPrice.selector);
+        pfp.mint{value: PRICE * 2}(1); // no overpaying
+        vm.expectRevert(HamPfp.WrongPrice.selector);
+        pfp.mint{value: 0}(0);
+        pfp.mint{value: PRICE * 10}(10);
+        vm.expectRevert(HamPfp.WalletCap.selector);
+        pfp.mint{value: PRICE}(1);
+        vm.stopPrank();
+    }
+
+    function test_noTokenZeroOrUnminted() public {
+        _open();
+        vm.prank(alice);
+        pfp.mint{value: PRICE}(1);
         vm.expectRevert(HamPfp.NoSuchToken.selector);
         pfp.ownerOf(0);
         vm.expectRevert(HamPfp.NoSuchToken.selector);
-        pfp.ownerOf(1025);
+        pfp.ownerOf(2);
+        vm.expectRevert(HamPfp.NoSuchToken.selector);
+        pfp.tokenURI(2);
     }
 
-    function test_depositIntoEscrowAndTrade() public {
-        Escrow esc = new Escrow();
-        vm.prank(artist);
-        pfp.setApprovalForAll(address(esc), true);
-        vm.prank(address(esc));
-        pfp.safeTransferFrom(artist, address(esc), 5);
-        assertEq(pfp.ownerOf(5), address(esc));
-        assertEq(pfp.balanceOf(artist), 1023);
-        vm.prank(address(esc));
-        pfp.transferFrom(address(esc), alice, 5);
-        assertEq(pfp.ownerOf(5), alice);
+    function test_soldOutAt1024AndEndsTheMint() public {
+        vm.prank(owner);
+        pfp.ownerMint(owner, 1020);
+        _open();
         vm.prank(alice);
+        vm.expectRevert(HamPfp.SoldOut.selector);
+        pfp.mint{value: PRICE * 5}(5);
+        vm.prank(owner);
+        pfp.ownerMint(bob, 4);
+        assertTrue(pfp.mintEnded());
+        assertEq(pfp.totalSupply(), 1024);
+        vm.prank(alice);
+        vm.expectRevert(HamPfp.MintClosed.selector);
+        pfp.mint{value: PRICE}(1);
+    }
+
+    function test_revealWaitsForTheMintToEnd() public {
+        _open();
+        vm.prank(alice);
+        pfp.mint{value: PRICE}(1);
+        _upload();
+        vm.prank(owner);
+        vm.expectRevert(HamPfp.MintNotOver.selector);
+        pfp.requestReveal();
+        vm.prank(owner);
+        pfp.endMint(); // ended early: the collection is what was minted
+        vm.prank(owner);
+        pfp.requestReveal();
+        vm.roll(block.number + 6);
+        pfp.reveal();
+        assertTrue(pfp.revealed());
+        vm.prank(owner);
+        vm.expectRevert(HamPfp.MintClosed.selector);
+        pfp.ownerMint(owner, 1);
+    }
+
+    function test_withdrawSendsTheMintMoney() public {
+        _open();
+        vm.prank(alice);
+        pfp.mint{value: PRICE * 5}(5);
+        address payable to = payable(makeAddr("treasury"));
+        vm.prank(alice);
+        vm.expectRevert(HamPfp.NotOwner.selector);
+        pfp.withdraw(to);
+        vm.prank(owner);
+        pfp.withdraw(to);
+        assertEq(to.balance, PRICE * 5);
+        assertEq(address(pfp).balance, 0);
+    }
+
+    function test_tradeThroughAMarket() public {
+        _open();
+        vm.prank(alice);
+        pfp.mint{value: PRICE * 5}(5);
+        Market m = new Market();
+        vm.prank(alice);
+        pfp.setApprovalForAll(address(m), true);
+        vm.prank(address(m));
+        pfp.safeTransferFrom(alice, address(m), 5);
+        assertEq(pfp.ownerOf(5), address(m));
+        assertEq(pfp.balanceOf(alice), 4);
+        vm.prank(address(m));
+        pfp.transferFrom(address(m), bob, 5);
+        assertEq(pfp.ownerOf(5), bob);
+        vm.prank(bob);
         vm.expectRevert(HamPfp.NotTokenOwner.selector);
-        pfp.transferFrom(artist, alice, 5);
+        pfp.transferFrom(alice, bob, 5);
     }
 
     function test_traitsAreHiddenUntilReveal() public {
+        _mintAll();
         _upload();
         assertEq(pfp.traitsOf(1), bytes8(0));
         assertEq(pfp.tokenURI(1), "ipfs://sealed.json");
     }
 
     function test_revealUsesTheCommittedTableWithAnOffset() public {
+        _mintAll();
         _reveal();
         uint256 off = pfp.offset();
         for (uint256 id = 1; id <= 1024; id += 37) {
@@ -95,6 +193,7 @@ contract HamPfpTest is Test {
     }
 
     function test_revealRefusesAnEditedTable() public {
+        _mintAll();
         vm.startPrank(owner);
         bytes memory bad = _part(0, 8192);
         bad[0] = 0x09;
@@ -107,6 +206,7 @@ contract HamPfpTest is Test {
     }
 
     function test_revealWaitsForTheRequestedBlock() public {
+        _mintAll();
         _upload();
         vm.expectRevert(HamPfp.NotRequested.selector);
         pfp.reveal();
@@ -120,6 +220,7 @@ contract HamPfpTest is Test {
     }
 
     function test_tableIsFrozenAfterReveal() public {
+        _mintAll();
         _reveal();
         vm.startPrank(owner);
         vm.expectRevert(HamPfp.AlreadyRevealed.selector);
@@ -130,6 +231,7 @@ contract HamPfpTest is Test {
     }
 
     function test_metadataAfterRevealAndLock() public {
+        _mintAll();
         _reveal();
         vm.startPrank(owner);
         pfp.setBaseURI("ipfs://cid/");
@@ -141,10 +243,11 @@ contract HamPfpTest is Test {
     }
 
     function test_holdingsOfListsIdsWithTraits() public {
+        _mintAll();
         _reveal();
-        vm.startPrank(artist);
-        pfp.transferFrom(artist, alice, 3);
-        pfp.transferFrom(artist, alice, 900);
+        vm.startPrank(owner);
+        pfp.transferFrom(owner, alice, 3);
+        pfp.transferFrom(owner, alice, 900);
         vm.stopPrank();
         (uint256[] memory ids, bytes memory traits) = pfp.holdingsOf(alice);
         assertEq(ids.length, 2);
@@ -167,11 +270,17 @@ contract HamPfpTest is Test {
     }
 
     function test_onlyOwnerAdmin() public {
-        vm.prank(alice);
+        vm.startPrank(alice);
         vm.expectRevert(HamPfp.NotOwner.selector);
         pfp.uploadTraits(hex"00");
-        vm.prank(alice);
         vm.expectRevert(HamPfp.NotOwner.selector);
         pfp.requestReveal();
+        vm.expectRevert(HamPfp.NotOwner.selector);
+        pfp.setMint(0, 1000, true);
+        vm.expectRevert(HamPfp.NotOwner.selector);
+        pfp.ownerMint(alice, 1);
+        vm.expectRevert(HamPfp.NotOwner.selector);
+        pfp.endMint();
+        vm.stopPrank();
     }
 }

@@ -6,16 +6,18 @@ import {HamPowerUps} from "../src/HamPowerUps.sol";
 import {HamPfp} from "../src/HamPfp.sol";
 
 /// Deploys HAM's Ethereum assets: the Power-Up packs (lineup and art uploaded, nothing locked) and,
-/// if HAM_PFP_TRAITS_HASH is set, the 1,024-piece PFP minted to HAM_PFP_MINTER for the FWAIR escrow.
+/// if HAM_PFP_TRAITS_HASH is set, the 1,024-piece PFP with its public mint (closed until setMint opens it).
 /// The game itself is on Robinhood Chain (script/DeployRobinhood.s.sol); the referee reads both.
 ///
 /// forge script script/DeployEthereum.s.sol --rpc-url mainnet --broadcast --account <keystore>
 /// Env: HAM_OWNER (must be the broadcasting account, so it can add kinds), HAM_KEEPER (the referee's
 /// keeper that posts Robinhood runs to the Power-Ups), optional HAM_PFP_TRAITS_HASH (keccak256 of the
-/// 8,192-byte trait table), HAM_PFP_MINTER (default HAM_OWNER), HAM_PFP_PLACEHOLDER (pre-reveal URI).
+/// 8,192-byte trait table), HAM_PFP_PLACEHOLDER (pre-reveal URI), HAM_PFP_NAME / HAM_PFP_SYMBOL,
+/// HAM_PFP_PRICE_WEI (about $2 in ETH on the day), HAM_PFP_MAX_PER_WALLET (default 10).
 ///
 /// Afterwards: check the art, then HamPowerUps.lock() (opens sales). For the PFP: uploadTraits in
-/// parts, deposit 1..1024 into FWAIR, and after launch requestReveal(), wait 5 blocks, reveal().
+/// parts, setMint(price, cap, true) to open; once sold out (or endMint), requestReveal(), wait 5
+/// blocks, reveal(); then withdraw the mint money.
 contract DeployEthereum is Script {
     function run() external returns (HamPowerUps pu, HamPfp pfp) {
         address owner = vm.envAddress("HAM_OWNER");
@@ -40,7 +42,13 @@ contract DeployEthereum is Script {
         }
         if (traitsHash != bytes32(0)) {
             pfp = new HamPfp(
-                "HAM", "HAM", owner, vm.envOr("HAM_PFP_MINTER", owner), traitsHash, vm.envOr("HAM_PFP_PLACEHOLDER", string(""))
+                vm.envOr("HAM_PFP_NAME", string("HAM")),
+                vm.envOr("HAM_PFP_SYMBOL", string("HAM")),
+                owner,
+                traitsHash,
+                vm.envOr("HAM_PFP_PLACEHOLDER", string("")),
+                vm.envUint("HAM_PFP_PRICE_WEI"),
+                vm.envOr("HAM_PFP_MAX_PER_WALLET", uint256(10))
             );
         }
         vm.stopBroadcast();

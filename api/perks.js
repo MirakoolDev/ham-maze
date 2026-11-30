@@ -14,8 +14,8 @@
 // Env: ETH_RPC (default a public node), HAM_PFP_ADDRESS, HAM_BACKER_PASS (the FundingWorks pass ERC-721).
 // With neither set, every run is a plain paid run with no boost.
 //
-// Known gap: a PFP deposited in FWA's pool is owned by the pool on Ethereum, so it earns nobody a perk
-// until someone pulls it out. FWA exposes no depositor lookup we've verified.
+// Known gap: a PFP held by a contract (an NFT pool, a staking or lending escrow) earns nobody a perk
+// until someone takes it back out. Plain OpenSea listings don't move the PFP, so a listed one still counts.
 import { JsonRpcProvider, Contract, isAddress, getAddress } from 'ethers';
 import TRAITS from '../design/pfp/traits.json' with { type: 'json' };
 
