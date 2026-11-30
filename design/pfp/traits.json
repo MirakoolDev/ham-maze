@@ -119,6 +119,17 @@
     { "name": "White", "weight": 18, "blender": "Earring", "material": "Earring white" },
     { "name": "Red", "weight": 12, "blender": "Earring", "material": "Earring red" }
    ]
+  },
+  {
+   "slot": 9,
+   "trait": "Neck",
+   "values": [
+    { "name": "None", "weight": 30 },
+    { "name": "Silver", "weight": 25, "blender": "Neck piece", "material": "original" },
+    { "name": "Glass", "weight": 20, "blender": "Neck piece", "material": "glass" },
+    { "name": "Smoke", "weight": 15, "blender": "Neck piece", "material": "Dark" },
+    { "name": "Holo", "weight": 10, "blender": "Neck piece", "material": "CapShiny" }
+   ]
   }
  ],
  "exclude": [
