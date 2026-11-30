@@ -65,7 +65,9 @@
    "game": null,
    "values": [
     { "name": "None", "weight": 50 },
-    { "name": "Clear glasses", "weight": 25 },
+    { "name": "Orange glasses", "weight": 9, "blender": "Clear Glasses", "material": "Orange" },
+    { "name": "Clear glasses", "weight": 8, "blender": "Clear Glasses", "material": "Clear" },
+    { "name": "Dark glasses", "weight": 8, "blender": "Clear Glasses", "material": "Dark" },
     { "name": "Rimless glasses", "weight": 25, "blender": "glass no handles" }
    ]
   },
@@ -110,6 +112,8 @@
   }
  ],
  "exclude": [
+  ["Room:Dunes", "Headwear:Orange glasses"],
+  ["Outfit:Ember", "Headwear:Orange glasses"],
   ["Room:Red Room", "Outfit:Ember"],
   ["Room:Dunes", "Outfit:Ember"],
   ["Room:Dunes", "Outfit:Yellow glow"],
