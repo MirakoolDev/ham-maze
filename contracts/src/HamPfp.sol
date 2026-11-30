@@ -10,13 +10,13 @@ import {ERC721ContractMetadata, ISeaDropTokenContractMetadata} from "seadrop/ERC
 /// wallet cap, dates and payout are all set in OpenSea Studio, and the mint money goes straight to the
 /// payout address set there (OpenSea takes its fee on the way). IDs run 1 to 1,024, in order.
 ///
-/// Each PFP has eight one-byte trait slots; the trait list (design/pfp/traits.json) says what each slot
+/// Each PFP has nine one-byte trait slots; the trait list (design/pfp/traits.json) says what each slot
 /// and value means. Some are only looks; some the game uses (the skin she wears, the gun on her back, her
 /// perk). The game, which runs on Robinhood Chain, never reads this contract itself: the referee reads
 /// `holdingsOf` here when it signs a run, and signs the holder's perks into it. So perks follow whoever
 /// holds the PFP on Ethereum, with no bridging.
 ///
-/// Fair reveal: the trait table (8 bytes per PFP, 8,192 in all) is fixed before the mint by `traitsHash`,
+/// Fair reveal: the trait table (9 bytes per PFP, 9,216 in all) is fixed before the mint by `traitsHash`,
 /// a hash published at deploy, so it can't be edited after anyone mints. Which PFP gets which row is only
 /// decided at reveal, by a block hash nobody knows when the reveal is requested: PFP #n gets row
 /// (n - 1 + offset) % 1024, and its image is that row's render. The reveal waits until the mint is over
@@ -27,10 +27,10 @@ import {ERC721ContractMetadata, ISeaDropTokenContractMetadata} from "seadrop/ERC
 /// it. After reveal, set it to the metadata folder ("ipfs://<CID>/"): PFP #n is <CID>/n.json.
 contract HamPfp is ERC721SeaDrop {
     uint256 public constant SUPPLY = 1024;
-    uint256 public constant ROW = 8; // trait slots per PFP, one byte each
+    uint256 public constant ROW = 9; // trait slots per PFP, one byte each
     uint256 public constant REVEAL_WAIT = 5; // blocks between requestReveal and reveal
 
-    /// keccak256 of the full 8,192-byte trait table, fixed at deploy.
+    /// keccak256 of the full 9,216-byte trait table, fixed at deploy.
     bytes32 public immutable traitsHash;
 
     address[] internal _traitChunks; // the uploaded table, stored as contract code
@@ -128,12 +128,12 @@ contract HamPfp is ERC721SeaDrop {
         return (tokenId - 1 + offset) % SUPPLY;
     }
 
-    /// @notice A PFP's eight trait slots as value ids (the trait list says what each means). All zero
+    /// @notice A PFP's nine trait slots as value ids (the trait list says what each means). All zero
     /// before reveal.
-    function traitsOf(uint256 tokenId) public view returns (bytes8 traits) {
+    function traitsOf(uint256 tokenId) public view returns (bytes9 traits) {
         if (!_exists(tokenId)) revert NoSuchToken();
-        if (!revealed) return bytes8(0);
-        return bytes8(_slice(rowOf(tokenId) * ROW, ROW));
+        if (!revealed) return bytes9(0);
+        return bytes9(_slice(rowOf(tokenId) * ROW, ROW));
     }
 
     /// @notice What a wallet holds, with traits, in one call: for the referee and the game client.
@@ -147,7 +147,7 @@ contract HamPfp is ERC721SeaDrop {
         for (uint256 id = 1; id < last && found < n; ++id) {
             if (ownerOf(id) != holder) continue;
             ids[found] = id;
-            bytes8 t = traitsOf(id);
+            bytes9 t = traitsOf(id);
             for (uint256 j; j < ROW; ++j) traits[found * ROW + j] = t[j];
             ++found;
         }

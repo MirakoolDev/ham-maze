@@ -24,6 +24,7 @@ const SKIN = slotOf('skin'), GUN = slotOf('gun'), PERK = slotOf('perk');
 export const PERKS = PERK.values; // value id -> { name, boostBps }
 export const BACKER_BOOST_BPS = 0; // the backer pass gives a free run; its 10% of pots is paid separately
 const MAX_BOOST_BPS = 5000;
+const ROW = TRAITS.slots.length; // bytes per PFP in HamPfp.holdingsOf (9)
 
 const PFP_ABI = ['function holdingsOf(address) view returns (uint256[] ids, bytes traits)'];
 const PASS_ABI = ['function balanceOf(address) view returns (uint256)'];
@@ -48,7 +49,7 @@ export async function holdings(player, provider = eth()) {
   if (pfp) {
     const t = typeof pfp.traits === 'string' ? Buffer.from(pfp.traits.slice(2), 'hex') : Buffer.from(pfp.traits);
     pfp.ids.forEach((id, i) => {
-      const row = t.subarray(i * 8, i * 8 + 8);
+      const row = t.subarray(i * ROW, i * ROW + ROW);
       pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.unlocks, perk: row[PERK.slot], daily: !!PERKS[row[PERK.slot]]?.dailyRun });
     });
   }

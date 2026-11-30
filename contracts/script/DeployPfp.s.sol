@@ -7,12 +7,12 @@ import {HamPfp} from "../src/HamPfp.sol";
 /// Deploys the HAM PFP on Ethereum, ready for an OpenSea drop.
 ///
 /// forge script script/DeployPfp.s.sol --rpc-url mainnet --broadcast --account <keystore>
-/// Env: HAM_PFP_TRAITS_HASH (keccak256 of the 8,192-byte trait table: node design/pfp/generate.mjs traits),
+/// Env: HAM_PFP_TRAITS_HASH (keccak256 of the 9,216-byte trait table: node design/pfp/generate.mjs traits),
 /// optional HAM_PFP_NAME / HAM_PFP_SYMBOL (default "HAM"), HAM_PFP_PLACEHOLDER (one pre-reveal JSON URI).
 /// The broadcasting account owns it.
 ///
 /// Afterwards:
-///   1. uploadTraits in two parts (out/traits.bin bytes 0-4095, then 4096-8191).
+///   1. uploadTraits in two parts (out/traits.bin bytes 0-4607, then 4608-9215).
 ///   2. OpenSea Studio: import the contract, set the price (about $2), the wallet cap, dates and the
 ///      payout address, and open the public drop. The money goes to that payout address.
 ///   3. Once sold out (or setMaxSupply(totalSupply()) to end it early): requestReveal(), wait 5 blocks,

@@ -19,9 +19,9 @@ contract HamPfpTest is Test {
     bytes table;
 
     function setUp() public {
-        table = new bytes(8192);
+        table = new bytes(9216);
         for (uint256 i; i < 1024; ++i) {
-            for (uint256 j; j < 8; ++j) table[i * 8 + j] = bytes1(uint8((i * (j + 3) + j) % 251));
+            for (uint256 j; j < 9; ++j) table[i * 9 + j] = bytes1(uint8((i * (j + 3) + j) % 251));
         }
         address[] memory allowed = new address[](1);
         allowed[0] = seaDrop;
@@ -41,7 +41,7 @@ contract HamPfpTest is Test {
     function _upload() internal {
         vm.startPrank(owner);
         pfp.uploadTraits(_part(0, 5002));
-        pfp.uploadTraits(_part(5002, 3190));
+        pfp.uploadTraits(_part(5002, 4214));
         vm.stopPrank();
     }
 
@@ -111,7 +111,7 @@ contract HamPfpTest is Test {
         pfp.reveal();
         assertTrue(pfp.revealed());
         uint256 off = pfp.offset();
-        assertEq(pfp.traitsOf(7), bytes8(_part(((6 + off) % 1024) * 8, 8)));
+        assertEq(pfp.traitsOf(7), bytes9(_part(((6 + off) % 1024) * 9, 9)));
     }
 
     function test_traitsAreHiddenUntilReveal() public {
@@ -119,7 +119,7 @@ contract HamPfpTest is Test {
         _upload();
         vm.prank(owner);
         pfp.setBaseURI("ipfs://sealed.json");
-        assertEq(pfp.traitsOf(1), bytes8(0));
+        assertEq(pfp.traitsOf(1), bytes9(0));
         assertEq(pfp.tokenURI(1), "ipfs://sealed.json");
     }
 
@@ -130,17 +130,17 @@ contract HamPfpTest is Test {
         for (uint256 id = 1; id <= 1024; id += 37) {
             uint256 row = (id - 1 + off) % 1024;
             assertEq(pfp.rowOf(id), row);
-            assertEq(pfp.traitsOf(id), bytes8(_part(row * 8, 8)));
+            assertEq(pfp.traitsOf(id), bytes9(_part(row * 9, 9)));
         }
-        // a row that straddles the two uploaded parts (bytes 5000..5007 = row 625)
-        uint256 straddle = (625 + 1024 - off) % 1024 + 1;
-        assertEq(pfp.traitsOf(straddle), bytes8(_part(5000, 8)));
+        // a row that straddles the two uploaded parts (bytes 4995..5003 = row 555)
+        uint256 straddle = (555 + 1024 - off) % 1024 + 1;
+        assertEq(pfp.traitsOf(straddle), bytes9(_part(4995, 9)));
     }
 
     function test_revealRefusesAnEditedTable() public {
         _mintAll();
         vm.startPrank(owner);
-        bytes memory bad = _part(0, 8192);
+        bytes memory bad = _part(0, 9216);
         bad[0] = 0x09;
         pfp.uploadTraits(bad);
         pfp.requestReveal();
@@ -194,8 +194,8 @@ contract HamPfpTest is Test {
         assertEq(ids.length, 2);
         assertEq(ids[0], 3);
         assertEq(ids[1], 300);
-        assertEq(traits.length, 16);
-        assertEq(traits[8], pfp.traitsOf(300)[0]);
+        assertEq(traits.length, 18);
+        assertEq(traits[9], pfp.traitsOf(300)[0]);
     }
 
     function test_tradeThroughAMarket() public {

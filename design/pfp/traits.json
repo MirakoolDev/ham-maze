@@ -109,9 +109,22 @@
     { "name": "+15% points", "weight": 5, "boostBps": 1500 },
     { "name": "Home key", "weight": 1, "count": 8, "boostBps": 1500, "dailyRun": true, "card": "key" }
    ]
+  },
+  {
+   "slot": 8,
+   "trait": "Earring",
+   "collection": "Face",
+   "values": [
+    { "name": "None", "weight": 25 },
+    { "name": "Blue", "weight": 25, "blender": "Earring", "material": "Earring" },
+    { "name": "Black", "weight": 20, "blender": "Earring", "material": "Earring black" },
+    { "name": "White", "weight": 18, "blender": "Earring", "material": "Earring white" },
+    { "name": "Red", "weight": 12, "blender": "Earring", "material": "Earring red" }
+   ]
   }
  ],
  "exclude": [
+  ["Room:Red Room", "Earring:Red"],
   ["Room:Dunes", "Headwear:Orange glasses"],
   ["Outfit:Ember", "Headwear:Orange glasses"],
   ["Room:Red Room", "Outfit:Ember"],

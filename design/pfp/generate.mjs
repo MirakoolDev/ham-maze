@@ -3,7 +3,7 @@
 //   node design/pfp/generate.mjs traits [--seed 1]
 //     Picks every row's traits by weight, all 1,024 different, and writes to design/pfp/out/:
 //       rows.json   one entry per row: the value names (what the Blender script renders) and the slot ids
-//       traits.bin  the 8,192-byte on-chain trait table (8 bytes per row, in row order)
+//       traits.bin  the 9,216-byte on-chain trait table (9 bytes per row, in row order)
 //       summary.txt how often each value came up, and the table's hash
 //     The hash goes into the PFP contract at deploy (HAM_PFP_TRAITS_HASH). After that, rows.json must not change:
 //     the contract checks the uploaded table against it at reveal.
@@ -23,7 +23,7 @@ import { keccak256 } from 'ethers';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const OUT = path.join(HERE, 'out');
 const LIST = JSON.parse(fs.readFileSync(path.join(HERE, 'traits.json'), 'utf8'));
-const SUPPLY = LIST.supply, SLOTS = 8;
+const SUPPLY = LIST.supply, SLOTS = 9;
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -91,7 +91,7 @@ function traits() {
   const named = rows.map((ids, row) => ({ row, ids, traits: Object.fromEntries(LIST.slots.map((s, j) => [s.trait, s.values[ids[j]].name])) }));
   fs.writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify({ seed, hash, rows: named }, null, 1));
   fs.writeFileSync(path.join(OUT, 'traits.bin'), table);
-  const lines = [`HAM PFP traits, seed ${seed}`, `traitsHash ${hash}`, `upload in two parts: bytes 0-4095, then 4096-8191`, ''];
+  const lines = [`HAM PFP traits, seed ${seed}`, `traitsHash ${hash}`, `upload in two parts: bytes 0-4607, then 4608-9215`, ''];
   LIST.slots.forEach((s, j) => {
     lines.push(`${s.trait}${s.game ? `  (game: ${s.game})` : ''}`);
     s.values.forEach((v, id) => {
