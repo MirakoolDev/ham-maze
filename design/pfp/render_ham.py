@@ -5,9 +5,10 @@ traits.json, make whichever of these fits:
   - a collection named "Back/K-7", "Headwear/Cap", "Face/Band-aid", ... for things that are meshes or
     lights. Only the picked value's collection is shown; the others in that trait are hidden.
   - a material named "Outfit/Pearl", "Hair/Pink", "Glow/Cyan", "Room/Dusk", "Perk/+5% points", ... for
-    things that are a look. It goes on every object named after the trait ("Outfit", "Hair", "Hair.001")
-    or with a custom property ham = "Outfit", in all of that object's material slots. So keep the eyes
-    their own object (named "Glow") if they glow with the rim.
+    things that are a look. Put any one of a trait's materials on the slot it belongs to (e.g. "Hair/Black"
+    on the hair slot of her mesh, "Outfit/Blue glow" on the body slot): the script swaps that slot alone to
+    each render's pick, so one mesh with several slots is fine. (Or name a whole object after the trait,
+    "Room" or "Perk", and every slot on it takes the trait's material.)
   - a World named "Room/Dusk" (etc.) is switched in too, if you'd rather light the room with a World.
   A value can have both, e.g. a "Glow/Pink" collection of rim lights and a "Glow/Pink" eye material.
   A value named "None" needs nothing. Everything that's always there (camera, her body mesh, the base
@@ -90,6 +91,12 @@ def main():
 
     # each target's own materials, put back when its trait's pick has no material (e.g. "None")
     original = {o.name: [slot.material for slot in o.material_slots] for ts in targets.values() for o in ts}
+    # any material slot, on any object, that already holds a trait material ("Outfit/Pearl" on the body slot,
+    # "Hair/Black" on the hair slot of the same mesh): that slot alone is swapped to the pick
+    tagged = [(o, i, slot.material.name.split("/", 1)[0], slot.material) for o in bpy.data.objects
+              for i, slot in enumerate(o.material_slots)
+              if slot.material and "/" in slot.material.name and slot.material.name.split("/", 1)[0] in names
+              and not any(o in ts for ts in targets.values())]
 
     missing, untargeted = [], []
     for s in traits["slots"]:
@@ -100,14 +107,14 @@ def main():
             n = v["name"]
             if n not in NONE and n not in cols[t] and n not in mats[t] and n not in worlds[t]:
                 missing.append(f"{t}/{n}")
-        if mats[t] and not targets[t]:
+        if mats[t] and not targets[t] and not any(x[2] == t for x in tagged):
             untargeted.append(t)
     if missing or untargeted or opts["check"]:
         print("HAM: nothing in the scene for:" if missing else "HAM: every trait value has something in the scene.")
         for m in missing:
             print("   ", m, "(add a collection or a material with this name)")
         for t in untargeted:
-            print(f"HAM: there are {t}/... materials but no object named {t} to put them on")
+            print(f"HAM: there are {t}/... materials but none is on an object yet: put one {t}/... material on the slot it should swap")
         if (missing or untargeted) and not opts["check"]:
             print("HAM: fix these before rendering.")
         return
@@ -139,6 +146,9 @@ def main():
                 for i, slot in enumerate(o.material_slots):
                     old = original[o.name]
                     slot.material = mat if mat else (old[i] if i < len(old) else None)
+            for o, i, tt, orig in tagged:
+                if tt == t:
+                    o.material_slots[i].material = mat or orig
             if pick in worlds[t]:
                 scene.world = worlds[t][pick]
         scene.render.filepath = path

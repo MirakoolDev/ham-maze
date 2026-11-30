@@ -43,8 +43,11 @@ collection (`Face/Band-aid`, `Perk/+15% points`). For Blush strokes, duplicate a
    value came up. Change weights or the seed and run it again until it looks right.
 3. **Set up the .blend.** One scene. For each trait value, named `Trait/Value` exactly as in `traits.json`:
    - things you show or hide (meshes, lights, stickers) go in a **collection** of that name: `Back/K-7`, `Face/Band-aid`;
-   - looks go in a **material** of that name: `Outfit/Pearl`, `Hair/Pink`, `Room/Dusk`. The script puts it on the object
-     named after the trait (`Outfit`, `Hair`, `Room`, `Perk` for the frame, `Glow` for the eyes), in all its slots;
+   - looks go in a **material** of that name: `Outfit/Pearl`, `Hair/Pink`, `Room/Dusk`. Put any one of a trait's
+     materials on the slot it belongs to (`Outfit/Blue glow` on her body slot, `Hair/Black` on the hair slot, `Glow/Cyan`
+     on the eyes slot, all on the same mesh is fine), and the script swaps just that slot to each render's pick.
+     For the backdrop and the frame, you can instead name the object `Room` / `Perk` and it takes the trait's material
+     (for `Perk`, None then puts the frame's own plain material back);
    - a value can have both (`Glow/Pink`: a collection of pink rim lights and a pink eye material). `None` needs nothing.
    - **Blender deletes unused materials when you save.** Click the shield ("fake user") on every trait material that
      isn't on an object right now, or it'll be gone next time you open the file.
