@@ -24,6 +24,8 @@ Run it from a terminal, not the Blender UI (from the maze-shooter folder):
 
 It skips stills that already exist, so a stopped render picks up where it left off (--force redoes them).
 It never saves the .blend. Options: --rows 0-99 or --rows 5,17,300   --out <folder>   --preview   --force   --check
+         --samples 512  caps Cycles samples (noise threshold 0.02): ~58 s a still on an RTX 4070 laptop, looks the
+                   same as 4096 (~90 s). It also renders on the NVIDIA card alone (OptiX), not with the Intel GPU.
          --anyway  renders even with values still missing (they just don't show), for tests while you build
 """
 import json
@@ -68,13 +70,13 @@ def layer_of(lc, col):
 
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    opts = {"rows": None, "out": os.path.join(HERE, "renders"), "preview": False, "force": False, "check": False, "anyway": False}
+    opts = {"rows": None, "out": os.path.join(HERE, "renders"), "preview": False, "force": False, "check": False, "anyway": False, "samples": None}
     i = 0
     while i < len(argv):
         a = argv[i]
         if a in ("--preview", "--force", "--check", "--anyway"):
             opts[a[2:]] = True
-        elif a in ("--rows", "--out"):
+        elif a in ("--rows", "--out", "--samples"):
             opts[a[2:]] = argv[i + 1]
             i += 1
         i += 1
@@ -220,6 +222,15 @@ def main():
             scene.cycles.samples = 32
         elif hasattr(scene, "eevee"):
             scene.eevee.taa_render_samples = 16
+    if opts["samples"] and scene.render.engine == "CYCLES":
+        scene.cycles.samples = int(opts["samples"])
+        scene.cycles.adaptive_threshold = max(scene.cycles.adaptive_threshold, 0.02)
+        prefs = bpy.context.preferences.addons["cycles"].preferences
+        prefs.compute_device_type = "OPTIX"
+        prefs.refresh_devices()
+        for d in prefs.devices:
+            d.use = d.type == "OPTIX"
+        scene.cycles.device = "GPU"
     scene.render.image_settings.file_format = "PNG"
     os.makedirs(opts["out"], exist_ok=True)
 
