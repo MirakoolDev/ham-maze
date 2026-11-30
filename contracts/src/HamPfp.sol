@@ -3,7 +3,7 @@ pragma solidity 0.8.26;
 
 /// @title HAM PFP (Ethereum)
 /// @notice The 1,024-piece HAM PFP: Blender polaroids of the runner. It lives on Ethereum and launches
-/// through an FWAIR Launch on FWA. Each PFP has eight one-byte trait slots; the trait list
+/// through a public mint. Each PFP has eight one-byte trait slots; the trait list
 /// (design/pfp/traits.json) says what each slot and value means. Some are only looks; some the game
 /// uses (the skin she wears, the gun she holds, her perk). The game, which runs on Robinhood Chain,
 /// never reads this contract itself: the referee reads `traitsOf` here when it signs a run, and signs
