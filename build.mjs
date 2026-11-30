@@ -77,6 +77,8 @@ if (dev) {
   fs.copyFileSync('assets/trailer-poster.jpg', 'dist/trailer-poster.jpg');
   // the first HAM's screens on the story page (Basement and DappRadar, from before B3 was retired)
   for (const f of ['ham-v1-basement.jpg', 'ham-v1-dappradar.jpg']) fs.copyFileSync(`assets/${f}`, `dist/${f}`);
+  // the sample polaroids on the FWAIR proposal (/fwair), framed by design/pfp/frame.py
+  for (const t of [0, 5, 10, 15]) fs.copyFileSync(`assets/pfp-tier-${t}.jpg`, `dist/pfp-tier-${t}.jpg`);
   const page = (src, out, desc) => {
     let body = fs.readFileSync(src, 'utf8')
       .replace(/<meta name="claude:viewport-fit-sides"[^>]*>\s*/, '')
@@ -103,6 +105,7 @@ ${body}
   page('site/story.html', 'dist/story.html', 'HAM is a daily maze shooter. Every run becomes a Score NFT, the top three split the pot, and nothing launches a new coin.');
   page('site/backers.html', 'dist/backers.html', 'Everyone who holds a HAM Backer Pass, by pass number and ENS name.');
   page('site/nfts.html', 'dist/nfts.html', 'The HAM NFTs: Scores drawn from the day\'s real maze, and Power-Up guns sold in sealed packs.');
+  page('site/fwair.html', 'dist/fwair.html', 'A proposal to launch the HAM PFP, 1,024 Blender polaroids that unlock the game, as an FWAIR Launch on FWA.');
   // Share cards: every public page gets the same 1200x630 image (assets/og.png, rendered from
   // design/og/og.html) plus its own title and description, so links unfurl on X, Discord and Telegram.
   const SITE = 'https://ham3d.fun';
@@ -115,6 +118,7 @@ ${body}
     ['dist/story.html', '/story', 'HAM is a daily maze shooter. Every run becomes a Score NFT, the top three split the pot, and nothing launches a new coin.'],
     ['dist/backers.html', '/backers', 'Everyone who holds a HAM Backer Pass, by pass number and ENS name.'],
     ['dist/nfts.html', '/nfts', 'The HAM NFTs: Scores drawn from the day\'s real maze, and Power-Up guns sold in sealed packs.'],
+    ['dist/fwair.html', '/fwair', 'A proposal to launch the HAM PFP, 1,024 Blender polaroids that unlock the game, as an FWAIR Launch on FWA.'],
   ]) {
     let html = fs.readFileSync(file, 'utf8');
     const title = (html.match(/<title>([^<]*)<\/title>/) || [])[1] || 'HAM';
@@ -137,5 +141,5 @@ ${body}
     ].join('\n');
     fs.writeFileSync(file, html.replace(/<\/title>/, `</title>\n${tags}`));
   }
-  for (const f of ['dist/index.html', 'dist/practice.html', 'dist/artifact.html', 'dist/admin.html', 'dist/deploy.html', 'dist/leaderboard.html', 'dist/story.html', 'dist/backers.html', 'dist/nfts.html']) console.log(`${f}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
+  for (const f of ['dist/index.html', 'dist/practice.html', 'dist/artifact.html', 'dist/admin.html', 'dist/deploy.html', 'dist/leaderboard.html', 'dist/story.html', 'dist/backers.html', 'dist/nfts.html', 'dist/fwair.html']) console.log(`${f}  ${(fs.statSync(f).size / 1024).toFixed(0)} KB`);
 }
