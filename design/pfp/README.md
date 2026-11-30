@@ -54,6 +54,7 @@ nose and mouth: one plane each, just in front of her face, scaled in camera view
      four colours is one object, `original`, in four materials. Outfit paints her body and Glow her eyes (`"on"`).
      `add_skins.py` adds the game's Pearl, Pink glass, Frost glass and Season 1 to her body (Scripting tab > Open >
      Run Script, then save).
+   - `add_lashes.py` (run it the same way) cuts her lash cards into strands with a see-through material.
    - **Blender deletes unused materials when you save.** Click the shield ("fake user") on any material that
      isn't on an object right now.
 
