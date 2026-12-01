@@ -117,7 +117,7 @@ function metadata() {
     const row = (id - 1 + offset) % SUPPLY;
     const r = rows[row];
     const json = {
-      name: `HAM #${id}`,
+      name: `Jordy #${id}`,
       description: "A polaroid from HAM: Home's a Maze. Holding it gives a free run in the game every week (every day for a Home key), and unlocks what she wears and carries.",
       image: `${image}${String(row).padStart(4, '0')}.png`,
       attributes: LIST.slots.map((s) => ({ trait_type: s.trait, value: r.traits[s.trait] })),

@@ -8,7 +8,7 @@ import {HamPfp} from "../src/HamPfp.sol";
 ///
 /// forge script script/DeployPfp.s.sol --rpc-url mainnet --broadcast --account <keystore>
 /// Env: HAM_PFP_TRAITS_HASH (keccak256 of the 12,288-byte trait table: node design/pfp/generate.mjs traits),
-/// optional HAM_PFP_NAME / HAM_PFP_SYMBOL (default "HAM"), HAM_PFP_PLACEHOLDER (one pre-reveal JSON URI).
+/// optional HAM_PFP_NAME / HAM_PFP_SYMBOL (default "Jordy in HAM" / "JORDY"), HAM_PFP_PLACEHOLDER (one pre-reveal JSON URI).
 /// The broadcasting account owns it.
 ///
 /// Afterwards:
@@ -25,7 +25,7 @@ contract DeployPfp is Script {
         seaDrop[0] = SEADROP;
         vm.startBroadcast();
         pfp = new HamPfp(
-            vm.envOr("HAM_PFP_NAME", string("HAM")), vm.envOr("HAM_PFP_SYMBOL", string("HAM")), seaDrop, vm.envBytes32("HAM_PFP_TRAITS_HASH")
+            vm.envOr("HAM_PFP_NAME", string("Jordy in HAM")), vm.envOr("HAM_PFP_SYMBOL", string("JORDY")), seaDrop, vm.envBytes32("HAM_PFP_TRAITS_HASH")
         );
         string memory placeholder = vm.envOr("HAM_PFP_PLACEHOLDER", string(""));
         if (bytes(placeholder).length != 0) pfp.setBaseURI(placeholder);
