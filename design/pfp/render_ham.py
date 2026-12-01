@@ -34,6 +34,7 @@ import re
 import sys
 
 import bpy
+from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NONE = {"none", "nothing"}
@@ -234,6 +235,17 @@ def main():
     scene.render.image_settings.file_format = "PNG"
     os.makedirs(opts["out"], exist_ok=True)
 
+    # pieces that would pass through each other: when the first is worn, move the second out of the way.
+    # The wide paisley brim comes down to z ~8.0 right over both guns on her back (K-7 top 8.48, Blinker 8.6),
+    # and turning the hat doesn't help (the brim is level all round), so the gun drops just under the brim.
+    NUDGE = [("Hair", "Paisley hat", "Back", {"K-7": (0.0, 0.0, -0.55), "Blinker": (0.0, 0.0, -0.65)})]
+    home_loc = {}
+    for _, _, t2, _ in NUDGE:
+        for things in shown.get(t2, {}).values():
+            for x in things:
+                if not isinstance(x, bpy.types.Collection):
+                    home_loc[x.name] = x.location.copy()
+
     todo = row_list(opts["rows"], len(rows))
     for n, r in enumerate(todo, 1):
         path = os.path.join(opts["out"], f"{r:04d}.png")
@@ -279,6 +291,14 @@ def main():
                     o.material_slots[i].material = mat or orig
             if pick in worlds[t]:
                 scene.world = worlds[t][pick]
+        for name, loc in home_loc.items():
+            bpy.data.objects[name].location = loc
+        for t1, prefix, t2, by in NUDGE:
+            d = by.get(chosen.get(t2))
+            if d and chosen.get(t1, "").startswith(prefix):
+                for x in shown[t2].get(chosen[t2], []):
+                    if x.name in home_loc:
+                        x.location = home_loc[x.name] + Vector(d)
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         print(f"HAM: {n}/{len(todo)}  row {r:04d}  " + ", ".join(f"{k} {v}" for k, v in chosen.items()))
