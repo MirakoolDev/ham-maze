@@ -120,7 +120,14 @@ def framed(render, tier):
 
 
 def cover():
-    """the sealed polaroid: bone card, the photo still undeveloped (the grey-green of instant film before it
+    """the sealed polaroid everyone sees before reveal: Jordy's silhouette coming through a HAM glow on undeveloped
+    film, "developing..." in the hand, and the note (cover_options.sealed)."""
+    import cover_options
+    return cover_options.sealed()
+
+
+def plain_cover():
+    """the first cover: the sealed polaroid: bone card, the photo still undeveloped (the grey-green of instant film before it
     comes up), a faint warm bloom where the picture is starting, and the note."""
     c = card(None).copy()
     a = Image.new("RGB", (PHOTO, PHOTO))
@@ -183,4 +190,5 @@ def main():
     print(f"framed {len(done)} polaroids into {OUT}")
 
 
-main()
+if __name__ == "__main__":
+    main()
