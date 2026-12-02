@@ -1,0 +1,33 @@
+# HAM PFP reveal bot, as a free GitHub cron. Every ~10 minutes it develops any polaroids still waiting
+# (players can also develop their own from the lobby). Runs are often a few minutes late; nothing is lost if so.
+# Needs one repo secret: REVEALER_KEY, the private key of a small gas-only wallet (never the owner wallet).
+# Optional secret ETH_RPC (defaults to a public Ethereum node). Without REVEALER_KEY it skips quietly.
+name: reveal polaroids
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch: {}
+concurrency: { group: reveal, cancel-in-progress: false }
+jobs:
+  reveal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HAM_PFP: '0xf706241cEcAA7358635503950553EF036796e9DC'
+      ETH_RPC: ${{ secrets.ETH_RPC || 'https://ethereum-rpc.publicnode.com' }}
+      REVEALER_KEY: ${{ secrets.REVEALER_KEY }}
+    steps:
+      - name: Skip without a revealer key
+        id: key
+        run: |
+          if [ -z "$REVEALER_KEY" ]; then echo "REVEALER_KEY not set; nothing to do"; echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
+        with: { sparse-checkout: bots/reveal }
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
+        with: { node-version: 20 }
+      - name: Reveal
+        if: steps.key.outputs.ok == 'true'
+        working-directory: bots/reveal
+        run: npm ci --omit=dev --no-audit --no-fund && node reveal-bot.mjs --once
