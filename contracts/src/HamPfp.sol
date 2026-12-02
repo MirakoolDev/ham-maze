@@ -16,42 +16,56 @@ import {ERC721ContractMetadata, ISeaDropTokenContractMetadata} from "seadrop/ERC
 /// `holdingsOf` here when it signs a run, and signs the holder's perks into it. So perks follow whoever
 /// holds the PFP on Ethereum, with no bridging.
 ///
-/// Fair reveal: the trait table (12 bytes per PFP, 12,288 in all) is fixed before the mint by `traitsHash`,
-/// a hash published at deploy, so it can't be edited after anyone mints. Which PFP gets which row is only
-/// decided at reveal, by a block hash nobody knows when the reveal is requested: PFP #n gets row
-/// (n - 1 + offset) % 1024, and its image is that row's render. The reveal waits until the mint is over
-/// (sold out, or the owner lowered the max supply to what was minted), so nobody can mint the next ID
-/// knowing what it is.
+/// Fair reveal, one PFP at a time: the trait table (12 bytes per PFP, 12,288 in all) is fixed by `traitsHash`,
+/// a hash published at deploy, and must be uploaded and sealed before anyone can mint, so it can't be edited
+/// after. The 1,024 rows are a deck. Each mint writes down a block a few blocks ahead (`drawBlockOf`); once
+/// that block exists, anyone (our reveal bot, in practice) calls `reveal`, and its hash draws the PFP's row
+/// from the rows still in the deck. Nobody knows that hash when they mint, so nobody can mint knowing what
+/// they get, and the deck keeps exactly the rarities in the table. PFPs are revealed in mint order, so the
+/// order of reveal calls can't change who gets what.
 ///
-/// Metadata: before reveal, set the base URI to one placeholder JSON (no trailing slash): every PFP shows
-/// it. After reveal, set it to the metadata folder ("ipfs://<CID>/"): PFP #n is <CID>/n.json.
+/// Metadata: `placeholderURI` is every PFP's URI until it is revealed. The base URI is the metadata folder
+/// ("ipfs://<CID>/", one JSON per row): a revealed PFP is <CID>/<row>.json.
 contract HamPfp is ERC721SeaDrop {
     uint256 public constant SUPPLY = 1024;
     uint256 public constant ROW = 12; // trait slots per PFP, one byte each
-    uint256 public constant REVEAL_WAIT = 5; // blocks between requestReveal and reveal
+    uint256 public constant REVEAL_WAIT = 5; // blocks between a mint and the block whose hash draws its row
 
     /// keccak256 of the full 12,288-byte trait table, fixed at deploy.
     bytes32 public immutable traitsHash;
 
     address[] internal _traitChunks; // the uploaded table, stored as contract code
     uint256 public traitsUploaded; // bytes uploaded so far
-    uint256 public revealBlock; // 0 = not requested
-    bool public revealed;
-    uint256 public offset;
+    bool public traitsSealed; // the table is complete and matches traitsHash: minting is open
+
+    /// One mint call: `count` PFPs from `first`, drawn by the hash of `drawBlock`.
+    struct Batch {
+        uint32 first;
+        uint32 count;
+        uint64 drawBlock;
+    }
+
+    Batch[] internal _batches;
+    uint256 public nextBatch; // first batch not fully revealed
+    uint256 public revealedCount; // PFP #1 to #revealedCount are revealed
+    mapping(uint256 => uint256) internal _deck; // deck slot -> row + 1 (0 = the slot still holds its own row)
+    mapping(uint256 => uint256) internal _rowPlus1; // token -> row + 1 (0 = not revealed)
+    string public placeholderURI;
 
     event TraitsUploaded(uint256 bytesSoFar);
-    event RevealRequested(uint256 block_);
-    event Revealed(uint256 offset);
+    event TraitsSealed();
+    event Revealed(uint256 indexed tokenId, uint256 row);
+    event Redrawn(uint256 batch, uint256 drawBlock);
+    event PlaceholderURIUpdated(string uri);
 
     error NoSuchToken();
     error TraitsFull();
     error TraitsIncomplete();
     error TraitsMismatch();
-    error AlreadyRevealed();
-    error NotRequested();
-    error TooEarly();
-    error MintNotOver();
-    error SupplyLocked();
+    error TraitsAreSealed();
+    error TraitsNotSealed();
+    error NotRevealed();
+    error NothingToReveal();
 
     /// @param allowedSeaDrop OpenSea's SeaDrop: [0x00005EA00Ac477B1030CE78506496e8C2dE24bf5] on Ethereum.
     constructor(string memory name_, string memory symbol_, address[] memory allowedSeaDrop, bytes32 traitsHash_)
@@ -62,11 +76,10 @@ contract HamPfp is ERC721SeaDrop {
     }
 
     // ── supply ───────────────────────────────────────────────────────────────────
-    /// @notice Never above 1,024, and fixed once the reveal is requested. Lower it to the number minted
-    /// to end the mint early.
+    /// @notice Never above 1,024. Lower it to the number minted to end the mint early (SeaDrop refuses
+    /// anything below that); rows never drawn just stay in the deck.
     function setMaxSupply(uint256 newMaxSupply) public override(ERC721ContractMetadata, ISeaDropTokenContractMetadata) {
         if (newMaxSupply > SUPPLY) revert MintQuantityExceedsMaxSupply(newMaxSupply, SUPPLY);
-        if (revealBlock != 0) revert SupplyLocked();
         super.setMaxSupply(newMaxSupply);
     }
 
@@ -75,65 +88,121 @@ contract HamPfp is ERC721SeaDrop {
         return _totalMinted() == maxSupply();
     }
 
-    // ── traits and reveal ────────────────────────────────────────────────────────
+    // ── traits ───────────────────────────────────────────────────────────────────
     /// @notice Append part of the trait table (any size up to ~24 KB per call). Must add up to exactly
-    /// SUPPLY * ROW bytes, matching `traitsHash`, before `reveal` will run.
+    /// SUPPLY * ROW bytes, matching `traitsHash`, before `sealTraits`.
     function uploadTraits(bytes calldata part) external onlyOwner {
-        if (revealed) revert AlreadyRevealed();
+        if (traitsSealed) revert TraitsAreSealed();
         if (traitsUploaded + part.length > SUPPLY * ROW) revert TraitsFull();
         _traitChunks.push(_store(part));
         traitsUploaded += part.length;
         emit TraitsUploaded(traitsUploaded);
     }
 
-    /// @notice Start over if a part went up wrong. Only before reveal.
+    /// @notice Start over if a part went up wrong. Only before sealing.
     function clearTraits() external onlyOwner {
-        if (revealed) revert AlreadyRevealed();
+        if (traitsSealed) revert TraitsAreSealed();
         delete _traitChunks;
         traitsUploaded = 0;
         emit TraitsUploaded(0);
     }
 
-    /// @notice Fix the block whose hash will decide the offset. Only once the mint is over. Re-requestable
-    /// only if that hash aged out (more than 256 blocks) before anyone called `reveal`.
-    function requestReveal() external onlyOwner {
-        if (revealed) revert AlreadyRevealed();
-        if (!mintOver()) revert MintNotOver();
-        if (revealBlock != 0 && block.number <= revealBlock + 256) revert TooEarly();
-        revealBlock = block.number + REVEAL_WAIT;
-        emit RevealRequested(revealBlock);
-    }
-
-    /// @notice Anyone can reveal once the requested block has passed. Checks the whole table against
-    /// `traitsHash` first, so the table that went up is the one promised at deploy.
-    function reveal() external {
-        if (revealed) revert AlreadyRevealed();
-        uint256 b = revealBlock;
-        if (b == 0) revert NotRequested();
-        if (block.number <= b) revert TooEarly();
-        bytes32 h = blockhash(b);
-        if (h == bytes32(0)) revert NotRequested(); // aged out: request again
+    /// @notice Checks the whole table against `traitsHash` and locks it for good. Minting only works after this.
+    function sealTraits() external onlyOwner {
+        if (traitsSealed) revert TraitsAreSealed();
         if (traitsUploaded != SUPPLY * ROW) revert TraitsIncomplete();
         if (keccak256(_table()) != traitsHash) revert TraitsMismatch();
-        offset = uint256(keccak256(abi.encode(h, address(this)))) % SUPPLY;
-        revealed = true;
-        emit Revealed(offset);
-        if (_totalMinted() != 0) emit BatchMetadataUpdate(1, _totalMinted());
+        traitsSealed = true;
+        emit TraitsSealed();
     }
 
-    /// @notice Which row of the trait table (and which render) a PFP is. Before reveal, none.
+    // ── reveal ───────────────────────────────────────────────────────────────────
+    /// @notice Reveal up to `max` PFPs, in mint order, whose draw block has passed. Anyone can call it.
+    /// A batch whose block hash aged out (more than 256 blocks) gets a new draw block instead, and it and
+    /// everything after it wait for that.
+    /// @return done how many were revealed
+    function reveal(uint256 max) external returns (uint256 done) {
+        uint256 b = nextBatch;
+        uint256 r = revealedCount;
+        bool redrawn;
+        while (done < max && b < _batches.length) {
+            Batch memory batch = _batches[b];
+            if (block.number <= batch.drawBlock) break;
+            bytes32 h = blockhash(batch.drawBlock);
+            if (h == bytes32(0)) {
+                // aged out: draw from a block nobody knows yet
+                uint64 next = uint64(block.number + REVEAL_WAIT);
+                _batches[b].drawBlock = next;
+                emit Redrawn(b, next);
+                redrawn = true;
+                break;
+            }
+            uint256 end = uint256(batch.first) + batch.count; // one past the batch's last id
+            uint256 id = r + 1;
+            while (id < end && done < max) {
+                uint256 left = SUPPLY - r; // rows still in the deck
+                uint256 j = uint256(keccak256(abi.encode(h, id))) % left;
+                uint256 row = _slot(j);
+                _deck[j] = _slot(left - 1) + 1; // the last slot moves into the one drawn
+                _rowPlus1[id] = row + 1;
+                emit Revealed(id, row);
+                ++r;
+                ++id;
+                ++done;
+            }
+            if (id == end) ++b;
+        }
+        if (done == 0 && !redrawn) revert NothingToReveal();
+        nextBatch = b;
+        if (done != 0) {
+            emit BatchMetadataUpdate(revealedCount + 1, r);
+            revealedCount = r;
+        }
+    }
+
+    /// @notice How many minted PFPs can be revealed right now (their draw block has passed and its hash
+    /// is still readable). For the reveal bot.
+    function revealable() external view returns (uint256 n) {
+        uint256 r = revealedCount;
+        for (uint256 b = nextBatch; b < _batches.length; ++b) {
+            Batch memory batch = _batches[b];
+            if (block.number <= batch.drawBlock || blockhash(batch.drawBlock) == bytes32(0)) break;
+            uint256 last = uint256(batch.first) + batch.count - 1;
+            n += last - r;
+            r = last;
+        }
+    }
+
+    /// @notice The block whose hash draws this PFP's row.
+    function drawBlockOf(uint256 tokenId) external view returns (uint256) {
+        if (!_exists(tokenId)) revert NoSuchToken();
+        for (uint256 b = _batches.length; b > 0; --b) {
+            Batch memory batch = _batches[b - 1];
+            if (tokenId >= batch.first) return batch.drawBlock;
+        }
+        revert NoSuchToken();
+    }
+
+    /// @notice Whether this PFP has its row yet.
+    function isRevealed(uint256 tokenId) public view returns (bool) {
+        return _rowPlus1[tokenId] != 0;
+    }
+
+    /// @notice Which row of the trait table (and which render) a PFP is.
     function rowOf(uint256 tokenId) public view returns (uint256) {
         if (!_exists(tokenId)) revert NoSuchToken();
-        if (!revealed) revert NotRequested();
-        return (tokenId - 1 + offset) % SUPPLY;
+        uint256 p = _rowPlus1[tokenId];
+        if (p == 0) revert NotRevealed();
+        return p - 1;
     }
 
     /// @notice A PFP's twelve trait slots as value ids (the trait list says what each means). All zero
-    /// before reveal.
+    /// until it is revealed.
     function traitsOf(uint256 tokenId) public view returns (bytes12 traits) {
         if (!_exists(tokenId)) revert NoSuchToken();
-        if (!revealed) return bytes12(0);
-        return bytes12(_slice(rowOf(tokenId) * ROW, ROW));
+        uint256 p = _rowPlus1[tokenId];
+        if (p == 0) return bytes12(0);
+        return bytes12(_slice((p - 1) * ROW, ROW));
     }
 
     /// @notice What a wallet holds, with traits, in one call: for the referee and the game client.
@@ -154,18 +223,41 @@ contract HamPfp is ERC721SeaDrop {
     }
 
     // ── metadata ─────────────────────────────────────────────────────────────────
-    /// Before reveal, SeaDrop's own rule (a base URI without a trailing slash is everyone's URI). After,
-    /// base URI + id + ".json".
+    /// @notice The URI every PFP shows until it is revealed (one JSON with the sealed polaroid).
+    function setPlaceholderURI(string calldata uri) external onlyOwner {
+        placeholderURI = uri;
+        emit PlaceholderURIUpdated(uri);
+        if (_totalMinted() != 0) emit BatchMetadataUpdate(1, _totalMinted());
+    }
+
+    /// Unrevealed (or no base URI yet): the placeholder. Revealed: base URI + row + ".json".
     function tokenURI(uint256 tokenId) public view override returns (string memory) {
-        string memory base = _baseURI();
-        if (!revealed || bytes(base).length == 0 || bytes(base)[bytes(base).length - 1] != "/") {
-            return super.tokenURI(tokenId);
-        }
         if (!_exists(tokenId)) revert URIQueryForNonexistentToken();
-        return string.concat(base, _toString(tokenId), ".json");
+        uint256 p = _rowPlus1[tokenId];
+        string memory base = _baseURI();
+        if (p == 0 || bytes(base).length == 0) return placeholderURI;
+        return string.concat(base, _toString(p - 1), ".json");
     }
 
     // ── internals ────────────────────────────────────────────────────────────────
+    /// Every mint is written down with its draw block. Nothing mints before the table is sealed.
+    function _beforeTokenTransfers(address from, address to, uint256 startTokenId, uint256 quantity)
+        internal
+        override
+    {
+        if (from == address(0)) {
+            if (!traitsSealed) revert TraitsNotSealed();
+            _batches.push(Batch(uint32(startTokenId), uint32(quantity), uint64(block.number + REVEAL_WAIT)));
+        }
+        super._beforeTokenTransfers(from, to, startTokenId, quantity);
+    }
+
+    /// The row in deck slot `j`.
+    function _slot(uint256 j) internal view returns (uint256) {
+        uint256 v = _deck[j];
+        return v == 0 ? j : v - 1;
+    }
+
     function _table() internal view returns (bytes memory out) {
         for (uint256 i; i < _traitChunks.length; ++i) out = bytes.concat(out, _load(_traitChunks[i]));
     }

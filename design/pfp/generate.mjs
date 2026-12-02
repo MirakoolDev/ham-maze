@@ -6,15 +6,17 @@
 //       traits.bin  the 12,288-byte on-chain trait table (12 bytes per row, in row order; slots past the last trait are 0)
 //       summary.txt how often each value came up, and the table's hash
 //     The hash goes into the PFP contract at deploy (HAM_PFP_TRAITS_HASH). After that, rows.json must not change:
-//     the contract checks the uploaded table against it at reveal.
+//     the contract checks the uploaded table against it before the mint opens (sealTraits).
 //
-//   node design/pfp/generate.mjs metadata --offset <n> --image <base>
-//     After reveal (HamPfp.offset() on Etherscan), writes out/metadata/<tokenId>.json for all 1,024, where
-//     token #id is row (id - 1 + offset) % 1024 and its image is <base><row>.png. Upload that folder and
-//     call setBaseURI("ipfs://<folder CID>/").
+//   node design/pfp/generate.mjs metadata --image <base> [--cover <uri>]
+//     Writes out/metadata/<row>.json for all 1,024 rows (image <base><row>.png), and out/placeholder.json
+//     (the sealed polaroid, image --cover). Upload the metadata folder before the mint and call
+//     setBaseURI("ipfs://<folder CID>/") and setPlaceholderURI(<placeholder.json URI>): each PFP shows the
+//     placeholder until it is revealed, then <CID>/<its row>.json.
 //
-// Renders are named by row (0000.png ... 1023.png), not by token id: which token gets which row is only
-// decided at reveal. So the polaroid itself must not print a token number.
+// Renders and metadata are named by row (0000.png ... 1023.png), not by token id: which token gets which row
+// is drawn a few blocks after it is minted. So neither the polaroid nor its name carries a token number;
+// OpenSea shows the token number beside the name.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -105,28 +107,29 @@ function traits() {
 }
 
 function metadata() {
-  const offset = Number(opt('offset')), image = opt('image');
-  if (!Number.isInteger(offset) || offset < 0 || offset >= SUPPLY) throw new Error('--offset <0..1023> (HamPfp.offset())');
+  const image = opt('image'), cover = opt('cover');
   if (!image) throw new Error('--image <base>, e.g. ipfs://<framed CID>/');
   const { rows, hash } = JSON.parse(fs.readFileSync(path.join(OUT, 'rows.json'), 'utf8'));
   const table = fs.readFileSync(path.join(OUT, 'traits.bin'));
   if (keccak256(table) !== hash) throw new Error('traits.bin no longer matches rows.json');
   const dir = path.join(OUT, 'metadata');
   fs.mkdirSync(dir, { recursive: true });
-  for (let id = 1; id <= SUPPLY; id++) {
-    const row = (id - 1 + offset) % SUPPLY;
+  const description = "A polaroid from HAM: Home's a Maze. Holding it gives a free run in the game every week (every day for a Home key), and unlocks what she wears and carries.";
+  for (let row = 0; row < SUPPLY; row++) {
     const r = rows[row];
     const json = {
-      name: `Jordy #${id}`,
-      description: "A polaroid from HAM: Home's a Maze. Holding it gives a free run in the game every week (every day for a Home key), and unlocks what she wears and carries.",
+      name: 'Jordy in HAM',
+      description,
       image: `${image}${String(row).padStart(4, '0')}.png`,
       attributes: LIST.slots.map((s) => ({ trait_type: s.trait, value: r.traits[s.trait] })),
     };
-    fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(json)); // the contract serves baseURI + id + ".json"
+    fs.writeFileSync(path.join(dir, `${row}.json`), JSON.stringify(json)); // the contract serves baseURI + row + ".json"
   }
-  console.log(`wrote metadata for ${SUPPLY} tokens (offset ${offset}) to ${path.relative(process.cwd(), dir)}`);
+  const placeholder = { name: 'Jordy in HAM', description: `${description} This one is still developing: its traits are drawn a few blocks after the mint.`, image: cover || `${image}cover.png` };
+  fs.writeFileSync(path.join(OUT, 'placeholder.json'), JSON.stringify(placeholder));
+  console.log(`wrote metadata for ${SUPPLY} rows to ${path.relative(process.cwd(), dir)}, and placeholder.json`);
 }
 
 if (cmd === 'traits') traits();
 else if (cmd === 'metadata') metadata();
-else console.log('usage: node design/pfp/generate.mjs traits [--seed n] | metadata --offset n --image base');
+else console.log('usage: node design/pfp/generate.mjs traits [--seed n] | metadata --image base [--cover uri]');
