@@ -157,12 +157,13 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       plain.addEventListener('click', () => choose(null));
       list.append(plain);
     }
-    for (const p of polaroids) {
+    // ones still developing come first, so the button to develop them is never scrolled out of sight
+    for (const p of [...polaroids].sort((a, c) => Number(a.revealed) - Number(c.revealed))) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-pol';
       const sw = p.skin && SW[p.skin];
       b.style.setProperty('--sw', sw ? sw.sw : 'linear-gradient(135deg, #e8e2f0, #c9c0d6)');
       const dev = developing[p.id];
-      const what = !p.revealed ? dev || 'Tap to develop' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
+      const what = !p.revealed ? dev || 'Tap to develop (reveal)' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
       b.innerHTML = '<i></i><b></b><span></span>';
       b.children[1].textContent = `No. ${p.id}`;
       b.lastElementChild.textContent = what;
@@ -217,7 +218,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       delete developing[p.id];
       if (r && !r.revealed) developing[p.id] = r.waitBlocks ? `Ready in ~${Math.max(1, Math.round(r.waitBlocks * 12 / 60))} min` : 'Try again in a minute';
     } catch (e) {
-      developing[p.id] = /reject|denied|cancel/i.test(e?.message || '') ? 'Tap to develop' : 'Try again';
+      developing[p.id] = /reject|denied|cancel/i.test(e?.message || '') ? 'Tap to develop (reveal)' : 'Try again';
     }
     paintPolaroids();
   }

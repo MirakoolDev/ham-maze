@@ -449,9 +449,16 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
   .lb-pot { top: calc(66px + var(--sat)); transform: none; }
   .lb-big { font-size: 30px; margin: 8px 0 0; } .lb-big span { font-size: 14px; }
   .lb-pot p, .lb-split, .lb-news { display: none; }
-  /* phones: only the polaroid row, just above the looks */
-  .lb-carry { left: var(--lb-gl); right: var(--lb-gr); width: auto; bottom: calc(176px + var(--sab)); gap: 0; }
-  .lb-carry > .lb-k, .lb-guns, .lb-perk, .lb-pfp > .lb-k, .lb-link { display: none; }
+  /* phones: the polaroid row, then the guns (only when there's a choice), just above the looks */
+  .lb-carry { left: var(--lb-gl); right: var(--lb-gr); width: auto; bottom: calc(176px + var(--sab)); gap: 8px; }
+  .lb-carry > .lb-k, .lb-perk, .lb-pfp > .lb-k { display: none; }
+  .lb-link { font-size: 13px !important; }
+  .lb-guns { display: flex; gap: 8px; overflow: auto hidden; padding-bottom: 2px; }
+  .lb-guns:has(> .lb-gun:only-child) { display: none; }
+  .lb-gun { flex: 0 0 auto; padding: 4px 12px 4px 4px; border-radius: 999px; background: var(--lb-chip); border: 1px solid var(--lb-edge); font-size: 13px; }
+  .lb-gun .lb-ic { width: 26px; height: 26px; border-radius: 50%; }
+  .lb-pol { min-width: 0; padding: 7px 11px 7px 7px; }
+  .lb-pol i { width: 24px; height: 24px; }
   .lb-pfp:not(.lb-has) { display: none; }
   .lb-pfp { margin: 0; }
   .lb-pols { flex-wrap: nowrap; overflow: auto hidden; max-height: none; padding-bottom: 4px; }
