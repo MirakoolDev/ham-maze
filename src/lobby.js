@@ -161,14 +161,17 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-pol';
       const sw = p.skin && SW[p.skin];
       b.style.setProperty('--sw', sw ? sw.sw : 'linear-gradient(135deg, #e8e2f0, #c9c0d6)');
-      const what = !p.revealed ? 'Developing…' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
+      const dev = developing[p.id];
+      const what = !p.revealed ? dev || 'Tap to develop' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
       b.innerHTML = '<i></i><b></b><span></span>';
       b.children[1].textContent = `No. ${p.id}`;
       b.lastElementChild.textContent = what;
-      b.title = p.revealed && p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([k, v]) => `${k}: ${v}`).join(' · ') : 'Its traits show a minute after the mint';
-      b.disabled = !p.revealed;
+      b.title = p.revealed && p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([k, v]) => `${k}: ${v}`).join(' · ')
+        : 'Still developing. Tap to develop it now: one transaction on Ethereum, which also develops older polaroids waiting in line.';
+      if (!p.revealed) b.classList.add('lb-dev');
+      b.disabled = !p.revealed && (!!dev && dev !== 'Try again' && !/^Ready in/.test(dev));
       b.setAttribute('aria-pressed', String(pfp === p.id));
-      b.addEventListener('click', () => choose(p));
+      b.addEventListener('click', () => (p.revealed ? choose(p) : develop(p)));
       list.append(b);
     }
     // perks come from every polaroid you hold, whichever one you dress her as
@@ -202,6 +205,21 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     spin = 1;
     if (runner && runner.ready) { runner.setLook(look); runner.setGun(gun); }
     paintSwatches(); showName(current()); paintPolaroids();
+  }
+  // develop a polaroid that's still showing the cover: the page's onDevelop does the transaction
+  const developing = {};
+  let onDevelop = null;
+  async function develop(p) {
+    if (!onDevelop) return;
+    developing[p.id] = 'Check your wallet…'; paintPolaroids();
+    try {
+      const r = await onDevelop(p, (msg) => { developing[p.id] = msg; paintPolaroids(); });
+      delete developing[p.id];
+      if (r && !r.revealed) developing[p.id] = r.waitBlocks ? `Ready in ~${Math.max(1, Math.round(r.waitBlocks * 12 / 60))} min` : 'Try again in a minute';
+    } catch (e) {
+      developing[p.id] = /reject|denied|cancel/i.test(e?.message || '') ? 'Tap to develop' : 'Try again';
+    }
+    paintPolaroids();
   }
   let onConnect = null;
   $('connect').addEventListener('click', async () => {
@@ -339,6 +357,8 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       paintSwatches(); showName(current()); paintPolaroids();
       if (runner && runner.ready) runner.setGun(gun);
     },
+    /** What tapping a developing polaroid does: (p, status) => { revealed, waitBlocks }; it should reload polaroids. */
+    set onDevelop(fn) { onDevelop = fn; },
     /** What the "connect a wallet" link does (it should end by calling setPolaroids). */
     set onConnect(fn) { onConnect = fn; },
     get isOpen() { return !el.hidden; },

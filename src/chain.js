@@ -3,7 +3,7 @@
 //   robinhood (HamRobinhood): play first, the referee checks the run, then one playRun call pays the fee (or uses
 //                           a holder's free run), mints the Score NFT and ranks it.
 import { BrowserProvider, JsonRpcProvider, Contract, formatEther, isAddress, getAddress, ZeroAddress } from 'ethers';
-import { CHAIN, CHAIN_KEY, FLOW } from './config.js';
+import { CHAIN, CHAIN_KEY, FLOW, PFP } from './config.js';
 import { pickProvider } from './wallet.js';
 
 const ABI = [
@@ -38,6 +38,15 @@ const REPEAT_ABI = [
   'function attemptShare(uint32) view returns (uint256)',
   'function streakOf(address) view returns (uint32 length, bool today)',
   'function streakBonusBps(uint32) view returns (uint256)',
+];
+// HAM PFP on Ethereum: polaroids reveal in mint order, from a block hash a few blocks after each mint
+const PFP_ABI = [
+  'function reveal(uint256 max) returns (uint256)',
+  'function revealedCount() view returns (uint256)',
+  'function isRevealed(uint256) view returns (bool)',
+  'function drawBlockOf(uint256) view returns (uint256)',
+  'error NothingToReveal()',
+  'event Redrawn(uint256 batch, uint256 drawBlock)',
 ];
 const NFT_ABI = [
   'function mint() returns (uint256)',
@@ -322,5 +331,37 @@ export const chain = {
     const tx = await k.mint();
     const rc = await tx.wait();
     return rc.hash;
+  },
+
+  /**
+   * Develop (reveal) a polaroid from the lobby: one transaction on Ethereum, which also develops any older
+   * polaroids still waiting in line (they reveal in mint order). Returns { revealed, waitBlocks, redrawn }.
+   * The wallet is switched to Ethereum for it and back to the game's chain after.
+   */
+  async developPolaroid(id) {
+    const eth = this._eth || await pickProvider();
+    const reader = new Contract(PFP.address, PFP_ABI, new JsonRpcProvider(PFP.rpc, PFP.chainId, { staticNetwork: true }));
+    const tokenId = BigInt(id);
+    if (await reader.isRevealed(tokenId)) return { revealed: true };
+    const [done, draw, head] = await Promise.all([reader.revealedCount(), reader.drawBlockOf(tokenId), reader.runner.provider.getBlockNumber()]);
+    if (BigInt(head) <= draw) return { revealed: false, waitBlocks: Number(draw - BigInt(head)) + 1 };
+    const need = tokenId - done;
+    let [acc] = await eth.request({ method: 'eth_accounts' }).catch(() => []);
+    if (!acc) [acc] = await eth.request({ method: 'eth_requestAccounts' });
+    const pfpHex = '0x' + PFP.chainId.toString(16);
+    if ((await eth.request({ method: 'eth_chainId' }))?.toLowerCase() !== pfpHex) {
+      await eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: pfpHex }] });
+    }
+    try {
+      const signer = await new BrowserProvider(eth, 'any').getSigner();
+      const k = new Contract(PFP.address, PFP_ABI, signer);
+      const tx = await k.reveal(need);
+      const rc = await tx.wait();
+      const redrawn = rc.logs.some((l) => { try { return k.interface.parseLog(l)?.name === 'Redrawn'; } catch { return false; } });
+      return { revealed: await reader.isRevealed(tokenId), redrawn };
+    } finally {
+      // back to the game's chain, quietly; the next paid action asks again if this is refused
+      eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: HEX }] }).catch(() => {});
+    }
   },
 };

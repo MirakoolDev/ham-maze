@@ -319,6 +319,13 @@ async function loadPolaroids() {
   if (p && p.backer) lobby.setBacker(true);
 }
 lobby.onConnect = async () => { await chain.connect(); await loadPolaroids(); };
+// a polaroid still on its cover: develop it from the lobby (a transaction on Ethereum)
+lobby.onDevelop = async (p, status) => {
+  if (PFP_DEMO) { status('Developing…'); await new Promise((r) => setTimeout(r, 1500)); const d = DEMO_POLAROIDS.find((x) => x.id === p.id); if (d) Object.assign(d, { revealed: true, traits: { Outfit: 'Pink glass', Hair: 'Bob' }, skin: 'pink', perk: '+5% points', boostBps: 500 }); await loadPolaroids(); return { revealed: true }; }
+  const r = await chain.developPolaroid(p.id);
+  if (r.revealed) { status('Developed'); await loadPolaroids(); }
+  return r;
+};
 function openLobby(forPot, enter) {
   loadPolaroids();
   const st = chainStreak || streak(seed);

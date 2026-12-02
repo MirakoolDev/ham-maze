@@ -398,6 +398,11 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
 .lb-pol.lb-plain { grid-template-columns: 1fr; min-width: 0; padding-left: 12px; }
 .lb-pol:hover:not(:disabled) { transform: translateY(-2px); }
 .lb-pol[aria-pressed="true"] { background: var(--lb-ink); color: var(--lb-top, #7c9fd9); border-color: var(--lb-ink); }
+.lb-pol.lb-dev { border-style: dashed; }
+.lb-pol.lb-dev i { background: linear-gradient(110deg, #5b5f66 30%, #9a8fae 50%, #5b5f66 70%) 0 0 / 220% 100%; animation: lb-develop 2.4s linear infinite; }
+.lb-pol.lb-dev span { color: var(--lb-ink); text-decoration: underline; text-underline-offset: 2px; }
+@keyframes lb-develop { to { background-position: -220% 0; } }
+@media (prefers-reduced-motion: reduce) { .lb-pol.lb-dev i { animation: none; } }
 .lobby.lb-light .lb-pol[aria-pressed="true"] { color: #8d2119; }
 .lb-pol[aria-pressed="true"] span { color: inherit; opacity: .78; }
 .lb-pol:disabled { cursor: default; opacity: .55; }
