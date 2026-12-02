@@ -1,0 +1,9 @@
+{
+  "name": "ham-reveal-bot",
+  "private": true,
+  "type": "module",
+  "description": "Reveals HAM PFP polaroids a few blocks after each mint. Deploy this folder as an always-on worker.",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node reveal-bot.mjs" },
+  "dependencies": { "ethers": "^6.13.4" }
+}
