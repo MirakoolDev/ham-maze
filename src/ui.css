@@ -382,9 +382,35 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
 .lb-split { display: inline-flex; gap: 4px; }
 .lb-split i { display: block; height: 4px; border-radius: 2px; background: var(--lb-ink); }
 .lb-pot p { margin: 10px 0 0; font: 400 14px/1.3 var(--f-label); color: var(--lb-ink-2); }
-.lb-carry { left: var(--lb-gl); bottom: calc(34px + var(--sab)); display: grid; gap: 12px; }
-.lb-carry ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.lb-carry li { display: flex; align-items: center; gap: 10px; font: 400 14px/1 var(--f-label); }
+.lb-carry { left: var(--lb-gl); bottom: calc(34px + var(--sab)); display: grid; gap: 12px; width: min(360px, 34vw); }
+.lb-pfp { display: grid; gap: 10px; margin-bottom: 8px; }
+.lb-pols { display: flex; flex-wrap: wrap; gap: 8px; max-height: 118px; overflow-y: auto; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--lb-ink-2) transparent; }
+/* with polaroids to pick, the day moves up out of their way */
+@media (min-width: 861px) { .lobby.lb-haspfp .lb-day { top: calc(86px + var(--sat)); transform: none; } }
+@media (max-height: 700px) and (min-width: 861px) { .lobby.lb-haspfp .lb-facts { display: none; } .lb-pols { max-height: 58px; } }
+.lb-pols:empty { display: none; }
+.lb-pol { appearance: none; flex: 0 0 auto; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 3px; align-items: center;
+  min-width: 96px; padding: 8px 12px 8px 8px; border-radius: 12px; cursor: pointer; text-align: left;
+  background: var(--lb-chip); border: 1px solid var(--lb-edge); transition: transform .15s, background .15s; }
+.lb-pol i { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+.lb-pol b { font: 600 13px/1 var(--f-label); }
+.lb-pol span { font: 400 11.5px/1.1 var(--f-label); color: var(--lb-ink-2); white-space: nowrap; }
+.lb-pol.lb-plain { grid-template-columns: 1fr; min-width: 0; padding-left: 12px; }
+.lb-pol:hover:not(:disabled) { transform: translateY(-2px); }
+.lb-pol[aria-pressed="true"] { background: var(--lb-ink); color: var(--lb-top, #7c9fd9); border-color: var(--lb-ink); }
+.lobby.lb-light .lb-pol[aria-pressed="true"] { color: #8d2119; }
+.lb-pol[aria-pressed="true"] span { color: inherit; opacity: .78; }
+.lb-pol:disabled { cursor: default; opacity: .55; }
+.lb-perk { margin: 0; font: 400 13px/1.4 var(--f-label); color: var(--lb-ink-2); }
+.lb-perk b { color: var(--lb-ink); font-weight: 600; }
+.lb-link { appearance: none; justify-self: start; border: 0; background: none; padding: 2px 0; cursor: pointer; font: 500 13.5px/1.3 var(--f-label) !important;
+  text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--lb-ink-2); }
+.lb-link[hidden] { display: none; }
+.lb-guns { display: grid; gap: 8px; }
+.lb-gun { appearance: none; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; cursor: pointer; font: 400 14px/1 var(--f-label); opacity: .62; text-align: left; }
+.lb-gun[aria-pressed="true"] { opacity: 1; font-weight: 600; }
+.lb-gun[aria-pressed="true"] .lb-ic { background: var(--lb-ink); color: var(--lb-top, #7c9fd9); border-color: var(--lb-ink); }
+.lb-pol:focus-visible, .lb-gun:focus-visible, .lb-link:focus-visible { outline: 2px solid var(--lb-ink); outline-offset: 3px; }
 .lb-ic { width: 30px; height: 30px; border-radius: 9px; background: var(--lb-chip); border: 1px solid var(--lb-edge); display: grid; place-items: center; font: 700 10px/1 var(--f-label); }
 .lb-news { right: var(--lb-gr); bottom: calc(34px + var(--sab)); width: 270px; display: grid; gap: 12px; text-align: right; }
 .lb-news p { margin: 0; font: 400 14px/1.4 var(--f-label); min-height: 2.8em; }
@@ -417,7 +443,13 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
   .lb-facts { font-size: 12.5px; gap: 4px; }
   .lb-pot { top: calc(66px + var(--sat)); transform: none; }
   .lb-big { font-size: 30px; margin: 8px 0 0; } .lb-big span { font-size: 14px; }
-  .lb-pot p, .lb-split, .lb-carry, .lb-news { display: none; }
+  .lb-pot p, .lb-split, .lb-news { display: none; }
+  /* phones: only the polaroid row, just above the looks */
+  .lb-carry { left: var(--lb-gl); right: var(--lb-gr); width: auto; bottom: calc(176px + var(--sab)); gap: 0; }
+  .lb-carry > .lb-k, .lb-guns, .lb-perk, .lb-pfp > .lb-k, .lb-link { display: none; }
+  .lb-pfp:not(.lb-has) { display: none; }
+  .lb-pfp { margin: 0; }
+  .lb-pols { flex-wrap: nowrap; overflow: auto hidden; max-height: none; padding-bottom: 4px; }
   .lb-dock { bottom: calc(18px + var(--sab)); gap: 14px; }
   .lb-enter { height: 54px; font-size: 13.5px !important; } .lb-fee { font-size: 12px; }
 }

@@ -10,7 +10,7 @@ import { createWeapon, MAG } from './weapon.js';
 import { createEnemies, rollerCount } from './enemies.js';
 import { createCrates } from './crateplay.js';
 import { CRATE_KINDS, CRATES_PER_MAZE } from './crates.js';
-import { createLobby } from './lobby.js';
+import { createLobby, DEMO_POLAROIDS } from './lobby.js';
 import { createEffects } from './effects.js';
 import { createAudio } from './audio.js';
 import { createPost } from './post.js';
@@ -309,7 +309,18 @@ hud.on('submit-run', () => { if (ticket && lastRun) recordRun(); });
 // and "run it again" go straight back in.
 const lobby = createLobby({ seed, crates: CRATES_PER_MAZE, sentries: DRONES, rollers: rollerCount(DRONES) });
 let lobbyPot = null; // { pot, fee } once the chain has answered
+// your polaroids (HAM PFP on Ethereum) dress the runner in the lobby; ?pfpdemo shows a sample set
+const PFP_DEMO = /[?&]pfpdemo\b/.test(location.search);
+async function loadPolaroids() {
+  if (PFP_DEMO) { lobby.setPolaroids(DEMO_POLAROIDS); return; }
+  if (!chain.account) { lobby.setPolaroids([], { connected: false }); return; }
+  const p = await chain.perks();
+  lobby.setPolaroids(p && p.polaroids ? p.polaroids : []);
+  if (p && p.backer) lobby.setBacker(true);
+}
+lobby.onConnect = async () => { await chain.connect(); await loadPolaroids(); };
 function openLobby(forPot, enter) {
+  loadPolaroids();
   const st = chainStreak || streak(seed);
   lobby.open({
     pot: forPot && lobbyPot ? lobbyPot.pot : null,

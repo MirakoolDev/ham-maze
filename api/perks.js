@@ -6,7 +6,9 @@
 //   boostBps - the point boost, from the best Perk among the wallet's PFPs (capped at 5000)
 //   skins, guns - what the wallet's PFPs unlock in the game (cosmetic; not signed)
 // What each PFP trait slot and value means is design/pfp/traits.json, the same list the art is made from.
-// GET /api/perks?chain=robinhood&player=0x... returns them, so the lobby can show "free run" before playing.
+// GET /api/perks?chain=robinhood&player=0x... returns them, so the lobby can show "free run" before playing,
+// plus `polaroids`: each PFP with its traits, so the lobby can dress the runner. Without a live Robinhood
+// contract (or on another chain) it returns only { polaroids, backer }.
 //
 // Pass keys: (collection << 160) | id. Collection 1 is the HAM PFP and id its token id. Collection 2 is the
 // FundingWorks backer pass; it can't be transferred, so one pass per wallet and id is the holder's address.
@@ -50,7 +52,10 @@ export async function holdings(player, provider = eth()) {
     const t = typeof pfp.traits === 'string' ? Buffer.from(pfp.traits.slice(2), 'hex') : Buffer.from(pfp.traits);
     pfp.ids.forEach((id, i) => {
       const row = t.subarray(i * ROW, i * ROW + ROW);
-      pfps.push({ id: BigInt(id), skin: SKIN.values[row[SKIN.slot]]?.unlocks, gun: GUN.values[row[GUN.slot]]?.unlocks, perk: row[PERK.slot], daily: !!PERKS[row[PERK.slot]]?.dailyRun });
+      // all zero = not revealed yet (it reveals a few blocks after its mint)
+      const revealed = row.some((b) => b !== 0);
+      const traits = revealed ? Object.fromEntries(TRAITS.slots.map((s) => [s.trait, s.values[row[s.slot]]?.name ?? null])) : null;
+      pfps.push({ id: BigInt(id), revealed, traits, skin: revealed ? SKIN.values[row[SKIN.slot]]?.unlocks : undefined, gun: revealed ? GUN.values[row[GUN.slot]]?.unlocks : undefined, perk: revealed ? row[PERK.slot] : 0, daily: revealed && !!PERKS[row[PERK.slot]]?.dailyRun });
     });
   }
   return { pfps, backer: BigInt(backer) > 0n };
@@ -80,8 +85,11 @@ export async function perksFor(player, game, day, provider) {
     const used = await Promise.all(days.map((d) => game.freeRunUsed(d, c.key)));
     if (!used.some(Boolean)) { pass = c.key; break; }
   }
-  return { pass, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer };
+  return { pass, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer, polaroids: polaroidsOut(h.pfps) };
 }
+
+/** Each polaroid for the lobby: its id, its traits by name, and what it does in the game. */
+export const polaroidsOut = (pfps) => pfps.map((f) => ({ id: f.id.toString(), revealed: f.revealed, traits: f.traits, skin: f.skin || null, gun: f.gun || null, perk: PERKS[f.perk]?.name || 'None', boostBps: PERKS[f.perk]?.boostBps ?? 0, daily: f.daily }));
 
 export default async function handler(req, res) {
   res.setHeader('access-control-allow-origin', '*');
@@ -90,8 +98,12 @@ export default async function handler(req, res) {
     const { CHAINS } = await import('../src/config.js');
     const { contractFor } = await import('./referee.js');
     const c = CHAINS[url.searchParams.get('chain')], player = url.searchParams.get('player');
-    if (!c || c.flow !== 'robinhood') return res.status(400).json({ error: 'Unknown chain' });
     if (!isAddress(player)) return res.status(400).json({ error: 'Bad player' });
+    // the lobby on any chain: just what the wallet holds on Ethereum
+    if (!c || c.flow !== 'robinhood' || !contractFor(url.searchParams.get('chain'))) {
+      const h = await holdings(getAddress(player));
+      return res.status(200).json({ polaroids: polaroidsOut(h.pfps), backer: h.backer });
+    }
     const game = new Contract(contractFor(url.searchParams.get('chain')), RH_ABI, new JsonRpcProvider(c.rpc, c.id, { staticNetwork: true }));
     const out = await perksFor(player, game, await game.currentDay());
     res.status(200).json({ ...out, pass: out.pass.toString() });

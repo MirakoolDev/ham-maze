@@ -40,11 +40,81 @@
   .hidden { display: none !important; }
   .section-h { font-size: 15px; margin: 36px 0 4px; color: var(--bone); }
   hr { border: 0; border-top: 1px solid var(--line); margin: 32px 0 0; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  .step { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: rgba(255,255,255,.08); }
+  .step b { font-size: 14px; }
+  .step p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); word-break: break-word; }
+  .step p.status { margin-top: 4px; min-height: 0; }
+  .step.done { opacity: .72; } .step.done .n { background: var(--good); color: #fff; }
+  .step.next { border-color: var(--accent); }
+  .step code { font-size: 11.5px; color: var(--bone); }
+  button.small { width: auto; padding: 9px 16px; font-size: 13px; }
+  .tick { display: flex; align-items: flex-start; gap: 8px; margin: 14px 0; font-size: 13px; color: var(--bone); }
+  .tick input { width: auto; margin-top: 3px; }
+  #summary div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  #summary code { font-size: 12px; }
+  pre { white-space: pre-wrap; word-break: break-all; background: rgba(255,255,255,.06); border-radius: 8px; padding: 10px; font: 12.5px/1.5 ui-monospace, monospace; margin: 10px 0; }
+  details.old { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 16px; }
+  details.old > summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Deploy HamDailyRun</h1>
+  <h1>Deploy HAM for launch</h1>
+  <p class="sub">Every contract for mainnet, one step at a time, signed in your own wallet. No private key ever touches this page. Steps remember what they did in this browser, so you can stop and come back; a step that already happened on chain is skipped.</p>
+
+  <div class="card">
+    <h2>1 · Robinhood Chain: the game</h2>
+    <button class="ghost" id="rhConnect">Connect wallet on Robinhood Chain</button>
+    <p class="status" id="rhWallet"></p>
+    <label for="rhOwner">Owner (admin wallet; the wiring steps below must be sent from it)</label>
+    <input id="rhOwner" placeholder="0x… (fills in when you connect)">
+    <label for="rhReferee">Referee (the server's signing wallet)</label>
+    <input id="rhReferee" value="0x5a65548B00b2014147B4f6B508aE4fB52FF7Eab8">
+    <label for="rhTreasury">Treasury (the $PFWA buyback share; also takes the backers' 10% until you set a backers splitter in admin)</label>
+    <input id="rhTreasury" placeholder="0x…">
+    <label for="rhFee">Entry fee (ETH)</label>
+    <input id="rhFee" value="0.0003">
+    <p class="note">Maze settings start at the usual day-one values (12 × 12, 8 sentries) and can be changed from the admin page.</p>
+    <label class="tick"><input type="checkbox" id="rhConfirm"><span>I understand this is Robinhood Chain mainnet: gas is real ETH, and once live the entry fees and pot are real money.</span></label>
+    <ol class="steps" id="steps-rh"></ol>
+  </div>
+
+  <div class="card">
+    <h2>2 · Ethereum: the PFP (Jordy in HAM)</h2>
+    <button class="ghost" id="ethConnect">Connect wallet on Ethereum</button>
+    <p class="status" id="ethWallet"></p>
+    <div class="row"><div><label for="pfpName">Name</label><input id="pfpName" value="Jordy in HAM"></div><div><label for="pfpSymbol">Symbol</label><input id="pfpSymbol" value="JORDY"></div></div>
+    <p class="note">Trait table hash (fixed at deploy): <code id="pfpHash"></code></p>
+    <label for="pfpPlaceholder">Placeholder JSON (out/placeholder.json on IPFS)</label>
+    <input id="pfpPlaceholder" placeholder="ipfs://…/placeholder.json">
+    <label for="pfpBase">Metadata folder (out/metadata on IPFS)</label>
+    <input id="pfpBase" placeholder="ipfs://…/">
+    <label class="tick"><input type="checkbox" id="ethConfirm"><span>I understand this is Ethereum mainnet and the gas is real ETH. The wallet that deploys a contract here owns it.</span></label>
+    <ol class="steps" id="steps-pfp"></ol>
+    <p class="note">Then in OpenSea Studio: import the contract, set the price, wallet cap, dates and payout, and open the drop. Start the reveal bot (<code>scripts/reveal-bot.mjs</code>) before it opens.</p>
+  </div>
+
+  <div class="card">
+    <h2>3 · Ethereum: the Power-Ups</h2>
+    <label for="puKeeper">Keeper (posts run tallies from Robinhood; the referee wallet)</label>
+    <input id="puKeeper" value="0x5a65548B00b2014147B4f6B508aE4fB52FF7Eab8">
+    <ol class="steps" id="steps-pu"></ol>
+    <p class="note">Check the pack and gun art on a marketplace, then lock it from the admin page to open sales.</p>
+  </div>
+
+  <div class="card">
+    <h2>4 · What you deployed</h2>
+    <div id="summary"></div>
+    <p class="note" style="margin-top:14px">Server settings (Vercel env) for these:</p>
+    <pre id="envOut"></pre>
+    <div class="row"><div><button class="ghost" id="copyEnv">Copy</button></div><div><button class="ghost" id="resetProgress">Start over</button></div></div>
+    <p class="note">Send me the addresses and I'll put the game's into <code>src/config.js</code>.</p>
+  </div>
+
+  <details class="old"><summary>Earlier tools: the Aurora build and the backer pass art</summary>
+  <h1 class="section-h">Deploy HamDailyRun</h1>
   <p class="sub">Signs and sends the deploy transaction from your own wallet. No private key ever touches this page. MetaMask (or any injected wallet) holds the keys and you approve the transaction yourself.</p>
 
   <div class="card">
@@ -135,6 +205,7 @@
   <button class="primary" id="setCampaignBtn" disabled style="margin-top:12px">Connect your wallet first</button>
   <p class="status" id="setCampaignStatus"></p>
   <p class="note">Once only: after this the art reads each pass's stream from the campaign.</p>
+  </details>
 </div>
 <!--JS-->
 </body>

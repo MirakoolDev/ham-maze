@@ -35,6 +35,15 @@ const NEWS = [
   'Freeze is a frost beacon now: it stops the nearest sentry for 3 s.',
   'Second audit done. All 10 findings fixed and tested.',
 ];
+// the guns Jordy can carry: the K-7 is everyone's; a polaroid with a gun on her back brings its own
+const GUN_NAMES = { k7: ['K-7', 'K-7 carbine'], blinker: ['BLK', 'Blinker'] };
+// a few polaroids to try the picker with, before the PFP is live: add ?pfpdemo to the URL
+export const DEMO_POLAROIDS = [
+  { id: '12', revealed: true, traits: { Outfit: 'Pearl', Back: 'Blinker', Hair: 'Paisley hat, red' }, skin: 'pearl', gun: 'blinker', perk: '+10% points', boostBps: 1000, daily: false },
+  { id: '57', revealed: true, traits: { Outfit: 'Frost glass', Back: 'K-7', Hair: 'Cap' }, skin: 'frost', gun: 'k7', perk: 'Home key', boostBps: 1500, daily: true },
+  { id: '301', revealed: true, traits: { Outfit: 'Yellow glow', Back: 'None', Hair: 'Bald' }, skin: null, gun: null, perk: 'None', boostBps: 0, daily: false },
+  { id: '640', revealed: false, traits: null, skin: null, gun: null, perk: 'None', boostBps: 0, daily: false },
+];
 const LOCK = '<svg viewBox="0 0 10 10" fill="currentColor" aria-hidden="true"><rect x="1.5" y="4.5" width="7" height="5" rx="1"/><path d="M3 4.5V3a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
 
 export function createLobby({ seed, crates, sentries, rollers }) {
@@ -64,9 +73,15 @@ export function createLobby({ seed, crates, sentries, rollers }) {
         <div class="lb-split" aria-label="Top three split it 40, 20, 10 percent"><i style="width:80px"></i><i style="width:40px;opacity:.6"></i><i style="width:20px;opacity:.35"></i></div>
         <p>Top three split it at 00:00 UTC</p>
       </section>
-      <section class="lb-carry">
+      <section class="lb-carry" aria-label="Your polaroids and gun">
+        <div class="lb-pfp" data-lb="pfp">
+          <div class="lb-k" data-lb="pfpK">Your polaroids</div>
+          <div class="lb-pols" role="group" aria-label="Play as" data-lb="pols"></div>
+          <p class="lb-perk" data-lb="perk" hidden></p>
+          <button class="lb-link" type="button" data-lb="connect">Connect a wallet to play as your polaroid</button>
+        </div>
         <div class="lb-k">Carrying</div>
-        <ul><li><span class="lb-ic">K-7</span>K-7 carbine</li></ul>
+        <div class="lb-guns" role="group" aria-label="Gun" data-lb="guns"></div>
       </section>
       <section class="lb-news">
         <div class="lb-k">What&rsquo;s new</div>
@@ -84,11 +99,20 @@ export function createLobby({ seed, crates, sentries, rollers }) {
   el.querySelector('.lb-room').textContent = room.name;
 
   // ---- looks ----
-  let look = 'rim', backer = false;
+  let look = 'rim', backer = false, gun = 'k7', pfp = null, polaroids = [];
+  const store = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
   try { const s = localStorage.getItem('ham.look'); if (s && LOOKS[s]) look = s; } catch {}
+  try { gun = localStorage.getItem('ham.gun') || 'k7'; pfp = localStorage.getItem('ham.pfp'); } catch {}
+  // what was picked last time; a polaroid's look or gun comes back once the wallet's polaroids load
+  const want = { look, gun };
+  const ownSkins = () => new Set(polaroids.map((p) => p.skin).filter(Boolean));
+  const ownGuns = () => ['k7', ...new Set(polaroids.map((p) => p.gun).filter((g) => g && g !== 'k7' && GUN_NAMES[g]))];
   const box = el.querySelector('.lb-swatches');
-  const locked = (s) => s.locked || (s.backer && !backer);
-  const showName = (s) => { $('lookName').textContent = s.name; $('lookNote').textContent = locked(s) || s.backer ? s.note : ''; };
+  const locked = (s) => (s.locked || (s.backer && !backer)) && !ownSkins().has(s.id);
+  const showName = (s) => {
+    $('lookName').textContent = s.name;
+    $('lookNote').textContent = ownSkins().has(s.id) && (s.locked || s.backer) ? 'From your polaroids' : locked(s) || s.backer ? s.note : '';
+  };
   const current = () => SKINS.find((s) => s.id === look) || SKINS[0];
   let spin = 0, runner = null;
   const buttons = SKINS.map((s) => {
@@ -99,8 +123,8 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     b.addEventListener('mouseleave', () => showName(current()));
     b.addEventListener('click', () => {
       if (locked(s)) { showName(s); return; }
-      look = s.id; spin = 1; runner && runner.setLook(look);
-      try { localStorage.setItem('ham.look', look); } catch {}
+      look = want.look = s.id; spin = 1; runner && runner.setLook(look);
+      store('ham.look', look);
       paintSwatches(); showName(s);
     });
     box.append(b);
@@ -117,6 +141,76 @@ export function createLobby({ seed, crates, sentries, rollers }) {
   }
   if (locked(current())) look = 'rim';
   paintSwatches(); showName(current());
+
+  // ---- your polaroids: pick one to dress her in its outfit and gun, then change either on its own ----
+  const SW = Object.fromEntries(SKINS.map((s) => [s.id, s]));
+  function paintPolaroids() {
+    const list = $('pols'), revealed = polaroids.filter((p) => p.revealed);
+    $('pfp').classList.toggle('lb-has', polaroids.length > 0);
+    el.classList.toggle('lb-haspfp', polaroids.length > 0);
+    $('pfpK').textContent = polaroids.length ? `Your polaroids · ${polaroids.length}` : 'Your polaroids';
+    list.innerHTML = '';
+    if (polaroids.length) {
+      const plain = document.createElement('button'); plain.type = 'button'; plain.className = 'lb-pol lb-plain';
+      plain.innerHTML = '<b>Plain</b><span>No polaroid</span>';
+      plain.setAttribute('aria-pressed', String(!pfp));
+      plain.addEventListener('click', () => choose(null));
+      list.append(plain);
+    }
+    for (const p of polaroids) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-pol';
+      const sw = p.skin && SW[p.skin];
+      b.style.setProperty('--sw', sw ? sw.sw : 'linear-gradient(135deg, #e8e2f0, #c9c0d6)');
+      const what = !p.revealed ? 'Developing…' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
+      b.innerHTML = '<i></i><b></b><span></span>';
+      b.children[1].textContent = `No. ${p.id}`;
+      b.lastElementChild.textContent = what;
+      b.title = p.revealed && p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([k, v]) => `${k}: ${v}`).join(' · ') : 'Its traits show a minute after the mint';
+      b.disabled = !p.revealed;
+      b.setAttribute('aria-pressed', String(pfp === p.id));
+      b.addEventListener('click', () => choose(p));
+      list.append(b);
+    }
+    // perks come from every polaroid you hold, whichever one you dress her as
+    const best = revealed.reduce((m, p) => (p.boostBps > m.boostBps ? p : m), { boostBps: 0 });
+    const daily = revealed.some((p) => p.daily);
+    const bits = [];
+    if (best.boostBps) bits.push(`<b>+${best.boostBps / 100}% points</b> on every run`);
+    if (revealed.length) bits.push(daily ? 'a <b>free run every day</b> (Home key)' : 'a <b>free run every week</b>');
+    $('perk').hidden = !bits.length;
+    $('perk').innerHTML = bits.length ? `Your polaroids give ${bits.join(' and ')}.` : '';
+    paintGuns();
+  }
+  function paintGuns() {
+    const gbox = $('guns'), guns = ownGuns();
+    if (!guns.includes(gun)) gun = 'k7';
+    gbox.innerHTML = '';
+    for (const g of guns) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-gun';
+      b.innerHTML = `<span class="lb-ic">${GUN_NAMES[g][0]}</span><span>${GUN_NAMES[g][1]}</span>`;
+      b.setAttribute('aria-pressed', String(g === gun));
+      b.addEventListener('click', () => { gun = want.gun = g; store('ham.gun', g); runner && runner.ready && runner.setGun(g); spin = 0.6; paintGuns(); });
+      gbox.append(b);
+    }
+  }
+  function choose(p) {
+    pfp = p ? p.id : null; store('ham.pfp', pfp);
+    if (p) {
+      if (p.skin && LOOKS[p.skin]) { look = want.look = p.skin; store('ham.look', look); }
+      gun = want.gun = p.gun && GUN_NAMES[p.gun] ? p.gun : 'k7'; store('ham.gun', gun);
+    }
+    spin = 1;
+    if (runner && runner.ready) { runner.setLook(look); runner.setGun(gun); }
+    paintSwatches(); showName(current()); paintPolaroids();
+  }
+  let onConnect = null;
+  $('connect').addEventListener('click', async () => {
+    if (!onConnect) return;
+    const b = $('connect'); b.disabled = true; b.textContent = 'Connecting…';
+    try { await onConnect(); } catch {}
+    b.disabled = false; b.textContent = 'Connect a wallet to play as your polaroid';
+  });
+  paintPolaroids();
 
   // ---- what's new: one line at a time ----
   let newsI = 0;
@@ -166,9 +260,9 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     composer.addPass(new OutputPass());
     // the runner: from /models beside the page; where there are none (an embed), the lobby goes on without her
     runner = createRunner(scene);
-    runner.setGun('k7'); runner.look = look;
+    runner.setGun(gun); runner.look = look;
     if (location.protocol.startsWith('http')) {
-      runner.load(location.origin).then(() => { if (runner.ready) { runner.setLook(look); runner.setVisible(true); } }).catch(() => {});
+      runner.load(location.origin).then(() => { if (runner.ready) { runner.setLook(look); runner.setGun(gun); runner.setVisible(true); } }).catch(() => {});
     }
     fit();
   }
@@ -205,6 +299,9 @@ export function createLobby({ seed, crates, sentries, rollers }) {
 
   const api = {
     get look() { return look; },
+    get gun() { return gun; },
+    /** The polaroid she is dressed as (its token id), or null. */
+    get polaroid() { return pfp; },
     /** Open the lobby. o: { pot: text or null, fee: the line on the Enter button, streak: { count, today } }. */
     open(o = {}, enter, back) {
       onEnter = enter; onBack = back;
@@ -226,6 +323,24 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     },
     /** A backer pass was found in the wallet: the Ember look opens. */
     setBacker(v) { backer = !!v; paintSwatches(); showName(current()); },
+    /**
+     * The wallet's polaroids, from /api/perks: [{ id, revealed, traits, skin, gun, perk, boostBps, daily }].
+     * Their outfits and guns unlock in the lobby; the one picked last time stays picked while it's still held.
+     */
+    setPolaroids(list, { connected = true } = {}) {
+      polaroids = Array.isArray(list) ? list : [];
+      $('connect').hidden = connected;
+      if (pfp && !polaroids.some((p) => p.id === pfp && p.revealed)) { pfp = null; store('ham.pfp', null); }
+      if (!pfp && polaroids.length === 1 && polaroids[0].revealed) { choose(polaroids[0]); return; }
+      if (SW[want.look] && !locked(SW[want.look])) look = want.look;
+      if (ownGuns().includes(want.gun)) gun = want.gun;
+      if (locked(current())) look = 'rim';
+      runner && runner.ready && runner.setLook(look);
+      paintSwatches(); showName(current()); paintPolaroids();
+      if (runner && runner.ready) runner.setGun(gun);
+    },
+    /** What the "connect a wallet" link does (it should end by calling setPolaroids). */
+    set onConnect(fn) { onConnect = fn; },
     get isOpen() { return !el.hidden; },
   };
   return api;

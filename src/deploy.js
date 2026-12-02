@@ -6,6 +6,7 @@ import artifact from './contract-artifact.json';
 import nftArtifact from './nft-artifact.json';
 import passArtifact from './pass-art-artifact.json';
 import { pickProvider } from './wallet.js';
+import './mainnet-deploy.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (el, msg, kind = '') => { el.textContent = msg; el.className = 'status ' + kind; };
