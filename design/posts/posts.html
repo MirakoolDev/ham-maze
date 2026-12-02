@@ -64,6 +64,93 @@
   #maze h1 { position: absolute; left: 68px; top: 742px; font-weight: 300; font-size: 72px; line-height: 1; letter-spacing: -.01em; }
   #maze .facts { position: absolute; right: 72px; top: 752px; text-align: right; font-size: 15px; line-height: 2.1; letter-spacing: .24em; text-transform: uppercase; }
   #maze .facts b { font-weight: 600; }
+
+  /* ── results: the second audit's report, by severity (reuses the audit card's shot and strip) ── */
+  #results { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #results .shot { position: absolute; top: 0; bottom: 0; left: 620px; right: 0; background: url('../fundingworks/shot.png') -660px -40px / 1700px 956px no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 360px); mask-image: linear-gradient(90deg, transparent 0, #000 360px); opacity: .92; }
+  #results .status { position: absolute; left: 72px; top: 186px; display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 500; letter-spacing: .26em; text-transform: uppercase; color: #5b4f78; }
+  #results .status i { width: 10px; height: 10px; border-radius: 50%; background: #7c6aa6; box-shadow: 0 0 0 6px rgba(124,106,166,.18); }
+  #results h1 { position: absolute; left: 68px; top: 232px; font-weight: 300; font-size: 96px; line-height: 1.02; letter-spacing: -.01em; }
+  #results .lede { position: absolute; left: 72px; top: 462px; width: 600px; font-size: 23px; line-height: 1.5; font-weight: 400; color: rgba(36,33,44,.82); }
+  #results .strip .n i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 0 14px 12px; vertical-align: middle; }
+
+  /* ── score: every run is a Score NFT; sealed while the day is live, developed after 00:00 UTC ── */
+  #score { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #score .plate { position: absolute; right: 72px; top: 150px; width: 760px; height: 570px; border-radius: 4px;
+    background: url('../hero.jpg') center / cover no-repeat;
+    box-shadow: 0 30px 70px rgba(60,50,80,.2), 0 6px 16px rgba(60,50,80,.1); }
+  #score .cap { position: absolute; right: 72px; top: 746px; width: 760px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+  #score h1 { position: absolute; left: 68px; top: 186px; font-weight: 300; font-size: 84px; line-height: 1.04; letter-spacing: -.01em; }
+  #score .phase { position: absolute; left: 72px; width: 600px; padding: 26px 30px 26px; border-radius: 20px;
+    background: rgba(250,246,240,.62); backdrop-filter: blur(18px) saturate(1.1); border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 16px 44px rgba(60,50,80,.12); }
+  #score .phase .l { font-size: 13px; font-weight: 500; letter-spacing: .24em; text-transform: uppercase; opacity: .72; }
+  #score .phase p { margin-top: 10px; font-size: 22px; line-height: 1.45; }
+  #score .phase em { font-style: normal; font-weight: 600; }
+  #score .p1 { top: 420px; }
+  #score .p2 { top: 584px; }
+  #score .foot { position: absolute; left: 72px; bottom: 60px; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  #score .foot b { font-weight: 600; }
+
+  /* ── art: two stills hung like a gallery wall; monolith (shot.png, x > 620 only) and a sentry (corridor.jpg, cropped above the gun) ── */
+  #art { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #art h1 { position: absolute; left: 68px; top: 186px; width: 600px; font-weight: 300; font-size: 84px; line-height: 1.04; letter-spacing: -.01em; }
+  #art .lede { position: absolute; left: 72px; top: 420px; width: 540px; font-size: 23px; line-height: 1.5; color: rgba(36,33,44,.82); }
+  #art .plate { position: absolute; top: 160px; width: 380px; height: 560px; border-radius: 4px;
+    box-shadow: 0 30px 70px rgba(60,50,80,.2), 0 6px 16px rgba(60,50,80,.1); }
+  #art .p1 { left: 724px; background: url('../fundingworks/shot.png') -411px 0 / 996px 560px no-repeat; }
+  #art .p2 { left: 1148px; background: url('../corridor.jpg') -498px 0 / 1245px 934px no-repeat; }
+  #art .cap { position: absolute; top: 746px; width: 380px; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; line-height: 1.9; }
+  #art .cap b { font-weight: 600; }
+  #art .cap span { opacity: .66; }
+  #art .c1 { left: 724px; }
+  #art .c2 { left: 1148px; }
+  #art .foot { position: absolute; left: 72px; bottom: 60px; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  #art .foot b { font-weight: 600; }
+
+  /* ── perks: what a Backer Pass gets, three frosted lines beside the pass ── */
+  #perks { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #perks .pass { position: absolute; right: 96px; top: 150px; width: 580px; height: 580px; border-radius: 6px;
+    background: url('../fundingworks/backer-pass-0.png') center / cover;
+    box-shadow: 0 2px 0 rgba(255,255,255,.6) inset, 0 40px 80px rgba(70,50,80,.22), 0 8px 20px rgba(70,50,80,.12); }
+  #perks .cap { position: absolute; right: 96px; top: 754px; width: 580px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+  #perks h1 { position: absolute; left: 68px; top: 186px; font-weight: 300; font-size: 84px; line-height: 1.04; letter-spacing: -.01em; }
+  #perks .perk { position: absolute; left: 72px; width: 640px; padding: 22px 30px; border-radius: 20px;
+    background: rgba(250,246,240,.62); backdrop-filter: blur(18px) saturate(1.1); border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 16px 44px rgba(60,50,80,.12); display: grid; grid-template-columns: 150px 1fr; align-items: baseline; }
+  #perks .perk b { font-weight: 300; font-size: 40px; line-height: 1; }
+  #perks .perk p { font-size: 21px; line-height: 1.4; }
+  #perks .perk p span { display: block; margin-top: 4px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; opacity: .66; }
+  #perks .k1 { top: 330px; }
+  #perks .k2 { top: 450px; }
+  #perks .k3 { top: 570px; }
+  #perks .foot { position: absolute; left: 72px; bottom: 60px; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  #perks .foot b { font-weight: 600; }
+  /* ── update: the game first; a still from a run with one polaroid tucked on it, three frosted lines ── */
+  #update { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #update h1 { position: absolute; left: 68px; top: 160px; font-weight: 300; font-size: 84px; line-height: 1.04; letter-spacing: -.01em; }
+  #update .perk { position: absolute; left: 72px; width: 640px; padding: 22px 30px; border-radius: 20px;
+    background: rgba(250,246,240,.62); backdrop-filter: blur(18px) saturate(1.1); border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 16px 44px rgba(60,50,80,.12); display: grid; grid-template-columns: 170px 1fr; align-items: baseline; }
+  #update .perk b { font-weight: 300; font-size: 40px; line-height: 1; white-space: nowrap; }
+  #update .perk p { font-size: 21px; line-height: 1.4; }
+  #update .perk p span { display: block; margin-top: 4px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; opacity: .66; }
+  #update .k1 { top: 400px; }
+  #update .k2 { top: 520px; }
+  #update .k3 { top: 640px; }
+  #update .plate { position: absolute; left: 800px; right: 72px; top: 150px; height: 464px; border-radius: 4px;
+    background: url('../../assets/trailer-poster.jpg') 58% -82px / 1120px 630px no-repeat;
+    box-shadow: 0 30px 70px rgba(60,50,80,.2), 0 6px 16px rgba(60,50,80,.1); }
+  #update .pol { position: absolute; left: 760px; top: 470px; width: 230px; height: 265px; transform: rotate(-6deg);
+    background: url('../pfp/framed/0728.png') center / cover no-repeat;
+    box-shadow: 0 26px 50px rgba(60,50,80,.26), 0 6px 14px rgba(60,50,80,.14); }
+  #update .cap { position: absolute; left: 1030px; right: 72px; top: 646px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+  #update .foot { position: absolute; left: 72px; bottom: 60px; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  #update .foot b { font-weight: 600; }
 </style>
 </head>
 <body>
@@ -86,7 +173,7 @@
 
 <section class="card" id="backers">
   <div class="mark"><b>HAM</b><span>THE BACKERS</span></div>
-  <h1>Seven backers.<br>Ten days left.</h1>
+  <h1>Seven backers.<br>Six days left.</h1>
   <ol>
     <li><span>NO. 3</span>rhynotic.eth</li>
     <li><span>NO. 1</span>ongo.eth</li>
@@ -107,6 +194,70 @@
   <div class="plate"></div>
   <h1>One maze a day.</h1>
   <p class="facts">The same maze for everyone<br><b>Home is the monolith</b> &nbsp;·&nbsp; ham3d.fun</p>
+</section>
+
+<section class="card" id="results">
+  <div class="shot"></div>
+  <div class="mark"><b>HAM</b><span>SECURITY AUDIT · NO. 2</span></div>
+  <div class="corner"><b>ROBINHOOD CHAIN</b><span>BEFORE MAINNET</span></div>
+  <p class="status"><i></i>Report published</p>
+  <h1>Ten findings.<br>One high.</h1>
+  <p class="lede">The judge reproduced and ranked every one. The high and both mediums are now fixed in the code, before any pot goes live.</p>
+  <div class="strip">
+    <div><div class="n">1<i style="background:#c2416a"></i></div><div class="l">High</div></div>
+    <div><div class="n">2<i style="background:#d98a4e"></i></div><div class="l">Medium</div></div>
+    <div><div class="n">6<i style="background:#8f9fc4"></i></div><div class="l">Low</div></div>
+    <div><div class="n">1<i style="background:#b9b3c4"></i></div><div class="l">Info</div></div>
+    <div class="who"><div class="l">The high</div><p><em>Power-Up packs</em> could be steered by choosing when to open. Packs now deal in sale order.</p></div>
+  </div>
+</section>
+
+<section class="card" id="score">
+  <div class="mark"><b>HAM</b><span>THE SCORE NFT</span></div>
+  <div class="corner"><b>ONE PER RUN</b><span>SEALED, THEN DEVELOPED</span></div>
+  <h1>Every run is<br>yours to keep.</h1>
+  <div class="phase p1"><div class="l">While the day is live</div><p><em>Sealed.</em> It shows only the entrance corner, so it never gives today's maze away.</p></div>
+  <div class="phase p2"><div class="l">After 00:00 UTC</div><p><em>Developed.</em> Walls rise around the entrance, as far as your run got.</p></div>
+  <div class="plate"></div>
+  <div class="cap"><span>From the game</span><span>A radius, never a route</span></div>
+  <p class="foot"><b>One maze a day</b> &nbsp;·&nbsp; ham3d.fun</p>
+</section>
+
+<section class="card" id="art">
+  <div class="mark"><b>HAM</b><span>HOME'S A MAZE</span></div>
+  <div class="corner"><b>ART FIRST</b><span>BUILT INTO A GAME</span></div>
+  <h1>An art project,<br>first.</h1>
+  <p class="lede">The pastel rooms and glowing glass of the artist's own work, built into a maze you can walk through.</p>
+  <div class="plate p1"></div>
+  <div class="plate p2"></div>
+  <p class="cap c1"><b>Home</b><br><span>The monolith at the maze's centre</span></p>
+  <p class="cap c2"><b>A sentry</b><br><span>Glass, patrolling the corridors</span></p>
+  <p class="foot"><b>Find your way home</b> &nbsp;·&nbsp; ham3d.fun</p>
+</section>
+
+<section class="card" id="perks">
+  <div class="mark"><b>HAM</b><span>THE BACKER PASS</span></div>
+  <div class="corner"><b>0.05 ETH</b><span>MINT CLOSES DEC 5</span></div>
+  <h1>What a pass gets.</h1>
+  <div class="perk k1"><b>10%</b><p>Of every day's pot, to backers<span>For six months</span></p></div>
+  <div class="perk k2"><b>Free</b><p>One run a day, on the house<span>One per pass, every day</span></p></div>
+  <div class="perk k3"><b>Credits</b><p>Your name in the game's credits<span>ham3d.fun/backers</span></p></div>
+  <div class="pass"></div>
+  <div class="cap"><span>Backer Pass · Dusk</span><span>Not transferable</span></div>
+  <p class="foot"><b>Three days left</b> &nbsp;·&nbsp; Seven backers so far</p>
+</section>
+
+<section class="card" id="update">
+  <div class="mark"><b>HAM</b><span>BUILD UPDATE</span></div>
+  <div class="corner"><b>ROBINHOOD CHAIN</b><span>LAUNCHING SOON</span></div>
+  <h1>Almost ready<br>to run.</h1>
+  <div class="perk k1"><b>Daily</b><p>One maze a day, the same for everyone<span>The top three split the pot</span></p></div>
+  <div class="perk k2"><b>Jordy</b><p>Your polaroid plays: skin, gun and perks<span>From a minute after you mint</span></p></div>
+  <div class="perk k3"><b>Clean</b><p>The final contract audit is done<span>768 of 1,024 polaroids rendered</span></p></div>
+  <div class="plate"></div>
+  <div class="pol"></div>
+  <div class="cap"><span>From a run</span><span>Home is the monolith</span></div>
+  <p class="foot"><b>ham3d.fun</b> &nbsp;·&nbsp; Back HAM: three days left</p>
 </section>
 
 <script>
