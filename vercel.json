@@ -14,7 +14,7 @@
   "rewrites": [
     {
       "source": "/lobby",
-      "destination": "/index.html"
+      "destination": "/"
     }
   ]
 }
