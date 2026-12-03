@@ -16,7 +16,7 @@ export const CHAINS = {
 };
 export const DEFAULT_CHAIN = 'aurora-testnet';
 // The polaroids (HAM PFP, "Jordy in HAM") live on Ethereum. A holder can develop (reveal) one from the lobby.
-export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', address: '0xf706241cEcAA7358635503950553EF036796e9DC' };
+export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', address: '0xf706241cEcAA7358635503950553EF036796e9DC', opensea: 'https://opensea.io/collection/jordy-in-ham' };
 
 function pickChain() {
   let k = null;

@@ -67,6 +67,7 @@ def make(bg_frame, y0, name, rows=(900, 728, 300)):
     out.resize((1400, 350), Image.LANCZOS).save(os.path.join(OUT, f"banner-game-{name}-1400x350.png"), optimize=True)
 
 
-make("f02.jpg", 175, "aerial")
+if __name__ == "__main__":
+    make("f02.jpg", 175, "aerial")
 
 print("wrote banners to", OUT)

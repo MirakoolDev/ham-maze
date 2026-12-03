@@ -79,6 +79,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
           <div class="lb-pols" role="group" aria-label="Play as" data-lb="pols"></div>
           <p class="lb-perk" data-lb="perk" hidden></p>
           <button class="lb-link" type="button" data-lb="connect">Connect a wallet to play as your polaroid</button>
+          <a class="lb-link" data-lb="buy" href="https://opensea.io/collection/jordy-in-ham" target="_blank" rel="noopener">Get a polaroid on OpenSea &#8599;</a>
         </div>
         <div class="lb-k">Carrying</div>
         <div class="lb-guns" role="group" aria-label="Gun" data-lb="guns"></div>
@@ -148,6 +149,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     const list = $('pols'), revealed = polaroids.filter((p) => p.revealed);
     $('pfp').classList.toggle('lb-has', polaroids.length > 0);
     el.classList.toggle('lb-haspfp', polaroids.length > 0);
+    $('buy').innerHTML = polaroids.length ? 'More on OpenSea &#8599;' : 'Get a polaroid on OpenSea &#8599;';
     $('pfpK').textContent = polaroids.length ? `Your polaroids · ${polaroids.length}` : 'Your polaroids';
     list.innerHTML = '';
     if (polaroids.length) {
