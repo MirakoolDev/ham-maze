@@ -6,6 +6,15 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "crons": [
-    { "path": "/api/settle", "schedule": "0 1 * * *" }
+    {
+      "path": "/api/settle",
+      "schedule": "0 1 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/lobby",
+      "destination": "/index.html"
+    }
   ]
 }

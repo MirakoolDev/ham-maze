@@ -605,3 +605,8 @@ function tick(dt, inp) {
   draw();
 }
 frame();
+
+// ham3d.fun/lobby (or ?lobby) opens straight into the lobby: see your polaroids, develop (reveal) them, then deploy
+if (/^\/lobby\/?$/.test(location.pathname) || /[?&]lobby\b/.test(location.search)) {
+  openLobby(false, () => { state.retries = 0; startRun(); });
+}
