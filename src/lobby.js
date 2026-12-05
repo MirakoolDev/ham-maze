@@ -76,6 +76,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       <section class="lb-carry" aria-label="Your polaroids and gun">
         <div class="lb-pfp" data-lb="pfp">
           <div class="lb-k" data-lb="pfpK">Your polaroids</div>
+          <button class="lb-devbtn" type="button" data-lb="devbtn" hidden></button>
           <div class="lb-pols" role="group" aria-label="Play as" data-lb="pols"></div>
           <p class="lb-perk" data-lb="perk" hidden></p>
           <button class="lb-link" type="button" data-lb="connect">Connect a wallet to play as your polaroid</button>
@@ -151,6 +152,18 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     el.classList.toggle('lb-haspfp', polaroids.length > 0);
     $('buy').innerHTML = polaroids.length ? 'More on OpenSea &#8599;' : 'Get a polaroid on OpenSea &#8599;';
     $('pfpK').textContent = polaroids.length ? `Your polaroids · ${polaroids.length}` : 'Your polaroids';
+    // the big develop button: shown while any polaroid is still on its cover
+    const waiting = polaroids.filter((p) => !p.revealed), db = $('devbtn');
+    db.hidden = !waiting.length;
+    if (waiting.length) {
+      const next = waiting.find((p) => !developing[p.id] || developing[p.id] === 'Try again' || /^(Ready in|Try again in|Tap to)/.test(developing[p.id])) || waiting[0];
+      const st = developing[next.id];
+      db.disabled = !!st && /Check your wallet|Developing/.test(st);
+      db.innerHTML = '<b></b><span></span>';
+      db.firstChild.textContent = st && !/^Tap to/.test(st) ? st : `Develop (reveal) ${waiting.length > 1 ? waiting.length + ' polaroids' : 'No. ' + next.id}`;
+      db.lastChild.textContent = 'One transaction on Ethereum · also develops older ones in line';
+      db.onclick = () => develop(next);
+    }
     list.innerHTML = '';
     if (polaroids.length) {
       const plain = document.createElement('button'); plain.type = 'button'; plain.className = 'lb-pol lb-plain';
