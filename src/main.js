@@ -315,7 +315,7 @@ async function loadPolaroids() {
   if (PFP_DEMO) { lobby.setPolaroids(DEMO_POLAROIDS); return; }
   if (!chain.account) { lobby.setPolaroids([], { connected: false }); return; }
   const p = await chain.perks();
-  lobby.setPolaroids(p && p.polaroids ? p.polaroids : []);
+  lobby.setPolaroids(p && p.polaroids ? p.polaroids : [], { account: chain.account });
   if (p && p.backer) lobby.setBacker(true);
 }
 lobby.onConnect = async () => { await chain.connect(); await loadPolaroids(); };

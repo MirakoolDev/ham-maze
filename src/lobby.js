@@ -56,7 +56,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     <div class="lb-ui">
       <header class="lb-top">
         <button class="lb-back" type="button" data-lb="back" aria-label="Back to the title">&larr; HAM</button>
-        <div class="lb-status"><span class="lb-chip" data-lb="streak" hidden><span class="lb-dot"></span><span></span></span></div>
+        <div class="lb-status"><span class="lb-chip" data-lb="streak" hidden><span class="lb-dot"></span><span></span></span><button class="lb-wallet" type="button" data-lb="wallet">Connect wallet</button></div>
       </header>
       <section class="lb-day">
         <div class="lb-k">Today &middot; Maze No. ${seed}</div>
@@ -238,12 +238,16 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     paintPolaroids();
   }
   let onConnect = null;
-  $('connect').addEventListener('click', async () => {
+  let account = '';
+  const paintWallet = () => { const w = $('wallet'); w.textContent = account ? `${account.slice(0, 6)}…${account.slice(-4)}` : 'Connect wallet'; w.classList.toggle('lb-on', !!account); };
+  async function connectNow() {
     if (!onConnect) return;
-    const b = $('connect'); b.disabled = true; b.textContent = 'Connecting…';
+    const b = $('connect'), w = $('wallet'); b.disabled = w.disabled = true; b.textContent = w.textContent = 'Connecting…';
     try { await onConnect(); } catch {}
-    b.disabled = false; b.textContent = 'Connect a wallet to play as your polaroid';
-  });
+    b.disabled = w.disabled = false; b.textContent = 'Connect a wallet to play as your polaroid'; paintWallet();
+  }
+  $('connect').addEventListener('click', connectNow);
+  $('wallet').addEventListener('click', () => { if (!account) connectNow(); });
   paintPolaroids();
 
   // ---- what's new: one line at a time ----
@@ -361,9 +365,10 @@ export function createLobby({ seed, crates, sentries, rollers }) {
      * The wallet's polaroids, from /api/perks: [{ id, revealed, traits, skin, gun, perk, boostBps, daily }].
      * Their outfits and guns unlock in the lobby; the one picked last time stays picked while it's still held.
      */
-    setPolaroids(list, { connected = true } = {}) {
+    setPolaroids(list, { connected = true, account: acc = '' } = {}) {
       polaroids = Array.isArray(list) ? list : [];
       $('connect').hidden = connected;
+      account = connected ? acc || account : ''; paintWallet();
       if (pfp && !polaroids.some((p) => p.id === pfp && p.revealed)) { pfp = null; store('ham.pfp', null); }
       if (!pfp && polaroids.length === 1 && polaroids[0].revealed) { choose(polaroids[0]); return; }
       if (SW[want.look] && !locked(SW[want.look])) look = want.look;

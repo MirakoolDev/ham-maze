@@ -365,6 +365,11 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
 .lb-k { font: 600 11px/1 var(--f-label); letter-spacing: .2em; text-transform: uppercase; color: var(--lb-ink-2); }
 .lb-top { top: calc(24px + var(--sat)); left: var(--lb-gl); right: var(--lb-gr); display: flex; justify-content: space-between; align-items: center; }
 .lb-back { appearance: none; border: 0; background: none; cursor: pointer; padding: 6px 0; font: 700 15px/1 var(--f-label) !important; letter-spacing: .3em; }
+.lb-status { display: flex; align-items: center; gap: 10px; }
+.lb-wallet { appearance: none; border: 0; cursor: pointer; padding: 11px 18px; border-radius: 999px; color: #fff !important; background: #2a2540;
+  font: 700 13px/1 var(--f-label) !important; letter-spacing: .14em; text-transform: uppercase; box-shadow: 0 8px 20px rgba(42, 37, 64, .25); }
+.lb-wallet.lb-on { background: rgba(255, 255, 255, .7); color: var(--lb-ink) !important; letter-spacing: .04em; text-transform: none; box-shadow: none; cursor: default; }
+.lb-wallet:hover:not(.lb-on) { filter: brightness(1.15); } .lb-wallet:focus-visible { outline: 2px solid var(--lb-ink); outline-offset: 3px; }
 .lb-back:focus-visible, .lb-sw:focus-visible, .lb-enter:focus-visible { outline: 2px solid var(--lb-ink); outline-offset: 4px; }
 .lb-status { display: flex; gap: 8px; }
 .lb-chip { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 999px; background: var(--lb-chip); border: 1px solid var(--lb-edge);
@@ -403,6 +408,7 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
   box-shadow: 0 10px 24px rgba(42, 37, 64, .28), inset 0 1px 0 rgba(255, 255, 255, .25); }
 .lb-devbtn b { font: 700 15px/1.2 var(--f-label) !important; letter-spacing: .08em; text-transform: uppercase; }
 .lb-devbtn span { font: 400 12.5px/1.3 var(--f-label) !important; opacity: .8; }
+.lb-devbtn[hidden] { display: none; }
 .lb-devbtn:hover { filter: brightness(1.12); } .lb-devbtn:disabled { cursor: default; filter: saturate(.6); }
 .lb-devbtn:focus-visible { outline: 2px solid var(--lb-ink); outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .lb-devbtn { animation: none; background: #2a2540; } }
