@@ -310,6 +310,30 @@ export function createEnemies(scene, world, maze, effects, audio, { count = 8 } 
       d.model.animate(dt, { mode: d.state, charge: d.charge, speed: Math.hypot(d.vel.x, d.vel.z), fwdSpeed: d.vel.x * fv.x + d.vel.z * fv.z, flash: d.flash });
     }
 
+    // solid to each other: steering only nudges them apart, so two meeting head-on in a corridor (or crossing
+    // routes) would slide through each other. Push any overlapping pair apart, then the walls get the last word.
+    // Drones hover and Rollers roll on the floor, so only the same kind can touch.
+    for (let i = 0; i < drones.length; i++) {
+      const a = drones[i];
+      if (a.dead) continue;
+      for (let j = i + 1; j < drones.length; j++) {
+        const b = drones[j];
+        if (b.dead || a.kind !== b.kind) continue;
+        const r = a.kind === 'roller' ? ROLL_R + 0.1 : RADIUS + 0.1, min = r * 2;
+        let dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = Math.hypot(dx, dz);
+        if (dd >= min) continue;
+        if (dd < 0.001) { dx = Math.cos(i + j); dz = Math.sin(i + j); dd = 1; } // exactly stacked: any way out
+        const push = (min - dd) / 2, nx = dx / dd, nz = dz / dd;
+        a.pos.x -= nx * push; a.pos.z -= nz * push; b.pos.x += nx * push; b.pos.z += nz * push;
+        world.collide(a.pos, r); world.collide(b.pos, r);
+        a.group.position.x = a.pos.x; a.group.position.z = a.pos.z; b.group.position.x = b.pos.x; b.group.position.z = b.pos.z;
+        // stuck nose to nose on patrol: the later one turns round and picks somewhere else to go
+        b.blockT = (b.blockT || 0) + dt;
+        if (b.blockT > 1 && b.state === 'patrol') { b.route = []; b.wait = 0.2; b.blockT = 0; }
+      }
+    }
+    for (const d of drones) if (d.blockT) d.blockT = Math.max(0, d.blockT - dt * 0.5);
+
     // bolts
     for (let i = bolts.length - 1; i >= 0; i--) {
       const b = bolts[i];
