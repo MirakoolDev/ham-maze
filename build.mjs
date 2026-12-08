@@ -47,6 +47,13 @@ if (dev) {
   // the runner (third person) loads from /models beside the page
   fs.mkdirSync('dist/models', { recursive: true });
   for (const f of ['runner.glb', 'runner-clips.json']) fs.copyFileSync(`assets/${f}`, `dist/models/${f}`);
+  // the polaroid cover the lobby shows while one is still developing (a small copy of the IPFS cover.png)
+  fs.mkdirSync('dist/pfp', { recursive: true });
+  fs.copyFileSync('assets/pfp-cover.jpg', 'dist/pfp/cover.jpg');
+  // an https copy of the unrevealed metadata, for marketplaces whose IPFS fetch stalls (setPlaceholderURI can point here)
+  const ph = JSON.parse(fs.readFileSync('assets/pfp-placeholder.json', 'utf8'));
+  fs.writeFileSync('dist/pfp/placeholder.json', JSON.stringify({ ...ph, image: 'https://www.ham3d.fun/pfp/cover.png' }));
+  fs.copyFileSync('assets/pfp-cover.png', 'dist/pfp/cover.png');
   // claude.ai artifact: the host supplies the document skeleton, so drop ours.
   const artifact = full
     .replace(/<!doctype html>\s*|<\/?html[^>]*>\s*|<\/?head>\s*|<\/?body>\s*/gi, '')

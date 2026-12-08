@@ -45,6 +45,7 @@ const PFP_ABI = [
   'function revealedCount() view returns (uint256)',
   'function isRevealed(uint256) view returns (bool)',
   'function drawBlockOf(uint256) view returns (uint256)',
+  'function tokenURI(uint256) view returns (string)',
   'error NothingToReveal()',
   'event Redrawn(uint256 batch, uint256 drawBlock)',
 ];
@@ -338,14 +339,27 @@ export const chain = {
    * polaroids still waiting in line (they reveal in mint order). Returns { revealed, waitBlocks, redrawn }.
    * The wallet is switched to Ethereum for it and back to the game's chain after.
    */
-  async developPolaroid(id) {
+  /** The developed image of a PFP (null while it's still on the cover): its tokenURI names the row. */
+  async pfpImage(id) {
+    const reader = new Contract(PFP.address, PFP_ABI, new JsonRpcProvider(PFP.rpc, PFP.chainId, { staticNetwork: true }));
+    const m = /(\d+)\.json$/.exec(await reader.tokenURI(BigInt(id)));
+    return m ? PFP.images.map((base) => `${base}${m[1].padStart(4, '0')}.png`) : null;
+  },
+  /** Develop (reveal) up to PFP `upTo` (default `id`): one reveal() that also develops everyone's ahead in line.
+   *  `status(phase)` hears 'wallet' (asking the wallet) and 'mining' (sent, waiting for the block). */
+  async developPolaroid(id, upTo = id, status = () => {}) {
     const eth = this._eth || await pickProvider();
     const reader = new Contract(PFP.address, PFP_ABI, new JsonRpcProvider(PFP.rpc, PFP.chainId, { staticNetwork: true }));
-    const tokenId = BigInt(id);
+    const tokenId = BigInt(id), last = BigInt(upTo) > tokenId ? BigInt(upTo) : tokenId;
     if (await reader.isRevealed(tokenId)) return { revealed: true };
-    const [done, draw, head] = await Promise.all([reader.revealedCount(), reader.drawBlockOf(tokenId), reader.runner.provider.getBlockNumber()]);
-    if (BigInt(head) <= draw) return { revealed: false, waitBlocks: Number(draw - BigInt(head)) + 1 };
-    const need = tokenId - done;
+    const waitFor = async () => {
+      const [draw, head] = await Promise.all([reader.drawBlockOf(tokenId), reader.runner.provider.getBlockNumber()]);
+      return BigInt(head) <= draw ? Number(draw - BigInt(head)) + 1 : 0;
+    };
+    const early = await waitFor();
+    if (early) return { revealed: false, waitBlocks: early };
+    const done = await reader.revealedCount();
+    status('wallet');
     let [acc] = await eth.request({ method: 'eth_accounts' }).catch(() => []);
     if (!acc) [acc] = await eth.request({ method: 'eth_requestAccounts' });
     const pfpHex = '0x' + PFP.chainId.toString(16);
@@ -355,10 +369,13 @@ export const chain = {
     try {
       const signer = await new BrowserProvider(eth, 'any').getSigner();
       const k = new Contract(PFP.address, PFP_ABI, signer);
-      const tx = await k.reveal(need);
+      const tx = await k.reveal(last - done);
+      status('mining');
       const rc = await tx.wait();
       const redrawn = rc.logs.some((l) => { try { return k.interface.parseLog(l)?.name === 'Redrawn'; } catch { return false; } });
-      return { revealed: await reader.isRevealed(tokenId), redrawn };
+      const revealed = await reader.isRevealed(tokenId);
+      // its draw block had aged out (over 256 blocks): this one set a fresh one, a few blocks ahead
+      return { revealed, redrawn, waitBlocks: revealed ? 0 : Math.max(1, await waitFor()) };
     } finally {
       // back to the game's chain, quietly; the next paid action asks again if this is refused
       eth.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: HEX }] }).catch(() => {});

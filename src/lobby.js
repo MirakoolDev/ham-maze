@@ -10,6 +10,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { createRunner, LOOKS } from './runner.js';
 import { DotNetRandom } from './rng.js';
 import { urls } from './assets.js';
+import { PFP } from './config.js';
 
 // the five rooms, in design/nft/ham-art.js's order, so the day picks the same one as its Score art
 const ROOMS = [
@@ -76,7 +77,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       <section class="lb-carry" aria-label="Your polaroids and gun">
         <div class="lb-pfp" data-lb="pfp">
           <div class="lb-k" data-lb="pfpK">Your polaroids</div>
-          <button class="lb-devbtn" type="button" data-lb="devbtn" hidden></button>
+          <button class="lb-devbtn" type="button" data-lb="devbtn" hidden><img alt="" data-lb="devthumb"><b></b><span></span></button>
           <div class="lb-pols" role="group" aria-label="Play as" data-lb="pols"></div>
           <p class="lb-perk" data-lb="perk" hidden></p>
           <button class="lb-link" type="button" data-lb="connect">Connect a wallet to play as your polaroid</button>
@@ -95,6 +96,15 @@ export function createLobby({ seed, crates, sentries, rollers }) {
         <div class="lb-swatches" role="group" aria-label="Runner look"></div>
         <button class="lb-enter" type="button" data-lb="enter">Enter the maze<span class="lb-fee" data-lb="fee"></span></button>
       </section>
+      <div class="lb-dcwrap" data-lb="dcwrap" hidden>
+        <div class="lb-dc" data-lb="dc" role="dialog" aria-modal="true" aria-labelledby="lb-dc-title">
+          <button class="lb-dc-x" type="button" data-lb="dcx" aria-label="Close">&times;</button>
+          <div class="lb-dc-photo"><img data-lb="dcCover" alt="Polaroid cover: still developing" decoding="async"><img data-lb="dcImg" alt="" decoding="async"><i class="lb-dc-fx"></i><span class="lb-dc-tag" data-lb="dcTag"></span></div>
+          <div class="lb-dc-text"><b id="lb-dc-title" data-lb="dcTitle"></b><span data-lb="dcNote"></span></div>
+          <button class="lb-dc-btn" type="button" data-lb="dcbtn"><b></b><span></span></button>
+          <div class="lb-dc-nav" data-lb="dcnav"><button type="button" data-lb="dcprev" aria-label="Previous polaroid">&lsaquo;</button><span data-lb="dcpos"></span><button type="button" data-lb="dcnext" aria-label="Next polaroid">&rsaquo;</button></div>
+        </div>
+      </div>
     </div>`;
   document.getElementById('app').append(el);
   const $ = (k) => el.querySelector(`[data-lb="${k}"]`);
@@ -152,18 +162,17 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     el.classList.toggle('lb-haspfp', polaroids.length > 0);
     $('buy').innerHTML = polaroids.length ? 'More on OpenSea &#8599;' : 'Get a polaroid on OpenSea &#8599;';
     $('pfpK').textContent = polaroids.length ? `Your polaroids · ${polaroids.length}` : 'Your polaroids';
-    // the big develop button: shown while any polaroid is still on its cover
+    // the panel's button opens the big card; it shimmers while any polaroid is still sealed
     const waiting = polaroids.filter((p) => !p.revealed), db = $('devbtn');
     db.hidden = !waiting.length;
     if (waiting.length) {
-      const next = waiting.find((p) => !developing[p.id] || developing[p.id] === 'Try again' || /^(Ready in|Try again in|Tap to)/.test(developing[p.id])) || waiting[0];
-      const st = developing[next.id];
-      db.disabled = !!st && /Check your wallet|Developing/.test(st);
-      db.innerHTML = '<b></b><span></span>';
-      db.firstChild.textContent = st && !/^Tap to/.test(st) ? st : `Develop (reveal) ${waiting.length > 1 ? waiting.length + ' polaroids' : 'No. ' + next.id}`;
-      db.lastChild.textContent = 'One transaction on Ethereum · also develops older ones in line';
-      db.onclick = () => develop(next);
+      const busy = waiting.some((p) => dev[p.id]);
+      if (!$('devthumb').src) $('devthumb').src = PFP.cover;
+      db.children[1].textContent = busy ? 'Developing…' : `Develop (reveal) ${waiting.length > 1 ? waiting.length + ' polaroids' : 'No. ' + waiting[0].id}`;
+      db.children[2].textContent = busy ? 'Open to see where it’s at' : 'See the sealed cover and develop it here';
+      db.onclick = () => openCard(waiting[0].id);
     }
+    paintCard();
     list.innerHTML = '';
     if (polaroids.length) {
       const plain = document.createElement('button'); plain.type = 'button'; plain.className = 'lb-pol lb-plain';
@@ -177,17 +186,15 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-pol';
       const sw = p.skin && SW[p.skin];
       b.style.setProperty('--sw', sw ? sw.sw : 'linear-gradient(135deg, #e8e2f0, #c9c0d6)');
-      const dev = developing[p.id];
-      const what = !p.revealed ? dev || 'Tap to develop (reveal)' : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
+      const what = !p.revealed ? (dev[p.id] ? 'Developing…' : 'Sealed · tap to develop') : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
       b.innerHTML = '<i></i><b></b><span></span>';
       b.children[1].textContent = `No. ${p.id}`;
       b.lastElementChild.textContent = what;
       b.title = p.revealed && p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([k, v]) => `${k}: ${v}`).join(' · ')
-        : 'Still developing. Tap to develop it now: one transaction on Ethereum, which also develops older polaroids waiting in line.';
+        : 'Still sealed. Develop (reveal) it in the card above.';
       if (!p.revealed) b.classList.add('lb-dev');
-      b.disabled = !p.revealed && (!!dev && dev !== 'Try again' && !/^Ready in/.test(dev));
-      b.setAttribute('aria-pressed', String(pfp === p.id));
-      b.addEventListener('click', () => (p.revealed ? choose(p) : develop(p)));
+      b.setAttribute('aria-pressed', String(p.revealed ? pfp === p.id : focus === p.id));
+      b.addEventListener('click', () => { if (p.revealed) { choose(p); if (fresh === p.id || !$('dcwrap').hidden) openCard(p.id); } else openCard(p.id); });
       list.append(b);
     }
     // perks come from every polaroid you hold, whichever one you dress her as
@@ -222,21 +229,92 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     if (runner && runner.ready) { runner.setLook(look); runner.setGun(gun); }
     paintSwatches(); showName(current()); paintPolaroids();
   }
-  // develop a polaroid that's still showing the cover: the page's onDevelop does the transaction
-  const developing = {};
-  let onDevelop = null;
+  // ---- the develop card: one polaroid, big. Sealed (the cover) -> developing -> developed (her photo) ----
+  // dev[id] = { phase: 'wallet' | 'mining' | 'wait' | 'ready' | 'error', until } while one is on its way
+  const dev = {}, img = {}; // img[id] = the developed photo's URLs (gateways in order), once known
+  let focus = null, fresh = null, onDevelop = null, imageOf = null;
+  const mmss = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+  function cardPick() {
+    const byId = (id) => polaroids.find((p) => p.id === id);
+    return byId(focus) || byId(fresh) || polaroids.find((p) => !p.revealed) || byId(pfp) || null;
+  }
+  function paintCard() {
+    const card = $('dc'), p = cardPick(), waiting = polaroids.filter((x) => !x.revealed);
+    if (!p) { $('dcwrap').hidden = true; return; }
+    const d = dev[p.id], btn = $('dcbtn');
+    const i = polaroids.indexOf(p);
+    $('dcnav').hidden = polaroids.length < 2; $('dcpos').textContent = `${i + 1} of ${polaroids.length}`;
+    $('dcprev').onclick = () => openCard(polaroids[(i - 1 + polaroids.length) % polaroids.length].id);
+    $('dcnext').onclick = () => openCard(polaroids[(i + 1) % polaroids.length].id);
+    if (d && d.phase === 'wait' && Date.now() >= d.until) d.phase = 'ready';
+    const set = (tag, title, note, label, sub, opts = {}) => {
+      $('dcTag').textContent = tag; $('dcTitle').textContent = title; $('dcNote').textContent = note;
+      btn.firstChild.textContent = label; btn.lastChild.textContent = sub; btn.lastChild.hidden = !sub;
+      btn.disabled = !!opts.busy; btn.onclick = opts.click || null; btn.hidden = !label;
+      card.dataset.state = opts.state || 'sealed';
+    };
+    const cover = $('dcCover'), photo = $('dcImg');
+    if (!cover.src) cover.src = PFP.cover;
+    const n = waiting.length, upTo = n > 1 ? `all ${n} of yours` : 'it';
+    if (!p.revealed) {
+      photo.classList.remove('on');
+      if (!d) set('Sealed', `No. ${p.id} is still developing`, `Develop (reveal) it to see who she is. One transaction on Ethereum develops ${upTo}, plus any older ones waiting in line.`,
+        n > 1 ? `Develop (reveal) ${n} polaroids` : 'Develop (reveal)', '', { click: () => develop(p) });
+      else if (d.phase === 'wallet') set('Developing', 'Confirm in your wallet', 'One transaction on Ethereum. Your wallet will switch to Ethereum for it, then back.', 'Waiting for your wallet…', '', { busy: true, state: 'dev' });
+      else if (d.phase === 'mining') set('Developing', 'Developing…', 'Sent. Waiting for Ethereum to include it, usually 15 to 30 seconds.', 'Developing…', '', { busy: true, state: 'dev' });
+      else if (d.phase === 'wait') set('Developing', 'Almost there', 'Her traits are drawn from a fresh Ethereum block. Once it lands, tap once more to finish.', `Ready in ${mmss(d.until - Date.now())}`, '', { busy: true, state: 'dev' });
+      else if (d.phase === 'ready') set('Ready', 'Ready to finish', 'The block landed. One more transaction prints her.', 'Finish developing', '', { click: () => develop(p), state: 'dev' });
+      else set('Sealed', 'That didn’t go through', d.msg || 'Nothing was spent. Try again.', 'Try again', '', { click: () => develop(p) });
+      return;
+    }
+    // developed: fetch her photo once, then fade it in over the cover
+    const traits = p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([, v]) => v).join(' · ') : '';
+    const perk = p.perk && p.perk !== 'None' ? p.perk : '';
+    const wearing = pfp === p.id;
+    const label = wearing ? 'She’s running as this one' : 'Wear this one';
+    const note = [perk, traits].filter(Boolean).join(' · ');
+    if (!img[p.id] && imageOf) {
+      img[p.id] = 'loading';
+      imageOf(p).then((u) => { img[p.id] = u && u.length ? u : null; paintCard(); }).catch(() => { img[p.id] = null; paintCard(); });
+    }
+    const urls = Array.isArray(img[p.id]) ? img[p.id] : null;
+    if (urls) {
+      if (photo.dataset.id !== p.id) {
+        photo.classList.remove('on'); photo.dataset.id = p.id; photo.dataset.k = '0';
+        photo.onload = () => { if (photo.dataset.id === p.id) { photo.classList.add('on'); paintCard(); } };
+        photo.onerror = () => { const k = Number(photo.dataset.k) + 1; if (k < urls.length) { photo.dataset.k = String(k); photo.src = urls[k]; } };
+        photo.src = urls[0];
+      }
+    } else if (photo.dataset.id !== p.id) { photo.classList.remove('on'); photo.removeAttribute('src'); photo.dataset.id = ''; }
+    const shown = photo.classList.contains('on') && photo.dataset.id === p.id;
+    const name = `No. ${p.id}${p.traits && p.traits.Outfit ? ' · ' + p.traits.Outfit : ''}`;
+    if (shown || img[p.id] === null) set(fresh === p.id ? 'Developed' : `No. ${p.id}`, name, (note || 'Developed.') + (shown ? '' : ' Her photo is still on its way from IPFS.'), label, '', { busy: wearing, click: () => choose(p), state: 'done' });
+    else set('Developed', 'Printing her photo…', 'Developed. Her photo is on its way from IPFS, which can take a few seconds the first time.', label, '', { busy: wearing, click: () => choose(p), state: 'dev' });
+  }
+  function openCard(id) { focus = id; $('dcwrap').hidden = false; paintCard(); }
+  const closeCard = () => { $('dcwrap').hidden = true; };
+  $('dcx').addEventListener('click', closeCard);
+  $('dcwrap').addEventListener('click', (e) => { if (e.target === $('dcwrap')) closeCard(); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('dcwrap').hidden) closeCard(); });
   async function develop(p) {
     if (!onDevelop) return;
-    developing[p.id] = 'Check your wallet…'; paintPolaroids();
+    focus = p.id;
+    const upTo = polaroids.filter((x) => !x.revealed).reduce((m, x) => (BigInt(x.id) > BigInt(m) ? x.id : m), p.id);
+    dev[p.id] = { phase: 'wallet' }; paintPolaroids();
     try {
-      const r = await onDevelop(p, (msg) => { developing[p.id] = msg; paintPolaroids(); });
-      delete developing[p.id];
-      if (r && !r.revealed) developing[p.id] = r.waitBlocks ? `Ready in ~${Math.max(1, Math.round(r.waitBlocks * 12 / 60))} min` : 'Try again in a minute';
+      const r = await onDevelop(p, upTo, (phase) => { dev[p.id] = { phase }; paintPolaroids(); });
+      if (r && r.revealed) { delete dev[p.id]; fresh = p.id; focus = p.id; }
+      else if (r && r.waitBlocks) dev[p.id] = { phase: 'wait', until: Date.now() + r.waitBlocks * 12000 + 6000 };
+      else delete dev[p.id];
     } catch (e) {
-      developing[p.id] = /reject|denied|cancel/i.test(e?.message || '') ? 'Tap to develop (reveal)' : 'Try again';
+      const m = e?.shortMessage || e?.message || '';
+      if (/reject|denied|cancel/i.test(m)) delete dev[p.id];
+      else dev[p.id] = { phase: 'error', msg: /insufficient funds/i.test(m) ? 'Not enough ETH on Ethereum for gas.' : 'Nothing was spent. Try again.' };
     }
     paintPolaroids();
   }
+  // the countdown ticks on its own
+  setInterval(() => { if (Object.values(dev).some((d) => d.phase === 'wait')) paintCard(); }, 1000);
   let onConnect = null;
   let account = '';
   const paintWallet = () => { const w = $('wallet'); w.textContent = account ? `${account.slice(0, 6)}…${account.slice(-4)}` : 'Connect wallet'; w.classList.toggle('lb-on', !!account); };
@@ -378,8 +456,9 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       paintSwatches(); showName(current()); paintPolaroids();
       if (runner && runner.ready) runner.setGun(gun);
     },
-    /** What tapping a developing polaroid does: (p, status) => { revealed, waitBlocks }; it should reload polaroids. */
+    /** What tapping a developing polaroid does: (p, upTo, status) => { revealed, waitBlocks }; it should reload polaroids. */
     set onDevelop(fn) { onDevelop = fn; },
+    set imageOf(fn) { imageOf = fn; },
     /** What the "connect a wallet" link does (it should end by calling setPolaroids). */
     set onConnect(fn) { onConnect = fn; },
     get isOpen() { return !el.hidden; },

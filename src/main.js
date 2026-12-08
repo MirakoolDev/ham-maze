@@ -18,7 +18,7 @@ import { createSettings } from './settings.js';
 import { installUiAssets, urls } from './assets.js';
 import { CFG } from './config.js';
 import { setCellSize, CELL } from './world.js';
-import { CHAINS, CHAIN_KEY, setChain } from './config.js';
+import { CHAINS, CHAIN_KEY, setChain, PFP } from './config.js';
 import { chain } from './chain.js';
 import { formatEther } from 'ethers';
 import { scoreRun, shortestMetres } from './score.js';
@@ -320,12 +320,19 @@ async function loadPolaroids() {
 }
 lobby.onConnect = async () => { await chain.connect(); await loadPolaroids(); };
 // a polaroid still on its cover: develop it from the lobby (a transaction on Ethereum)
-lobby.onDevelop = async (p, status) => {
-  if (PFP_DEMO) { status('Developing…'); await new Promise((r) => setTimeout(r, 1500)); const d = DEMO_POLAROIDS.find((x) => x.id === p.id); if (d) Object.assign(d, { revealed: true, traits: { Outfit: 'Pink glass', Hair: 'Bob' }, skin: 'pink', perk: '+5% points', boostBps: 500 }); await loadPolaroids(); return { revealed: true }; }
-  const r = await chain.developPolaroid(p.id);
-  if (r.revealed) { status('Developed'); await loadPolaroids(); }
+lobby.onDevelop = async (p, upTo, status) => {
+  if (PFP_DEMO) {
+    status('wallet'); await new Promise((r) => setTimeout(r, 1200)); status('mining'); await new Promise((r) => setTimeout(r, 2500));
+    const d = DEMO_POLAROIDS.find((x) => x.id === p.id);
+    if (d) Object.assign(d, { revealed: true, traits: { Outfit: 'Pink glass', Hair: 'Bob' }, skin: 'pink', perk: '+5% points', boostBps: 500 });
+    await loadPolaroids(); return { revealed: true };
+  }
+  const r = await chain.developPolaroid(p.id, upTo, status);
+  if (r.revealed) await loadPolaroids();
   return r;
 };
+// a developed polaroid's photo, from its tokenURI (the demo borrows a few real rows)
+lobby.imageOf = async (p) => (PFP_DEMO ? PFP.images.map((b) => `${b}${({ 12: '0547', 57: '0680', 301: '0501', 640: '0422' })[p.id] || '0300'}.png`) : chain.pfpImage(p.id));
 function openLobby(forPot, enter) {
   loadPolaroids();
   const st = chainStreak || streak(seed);
