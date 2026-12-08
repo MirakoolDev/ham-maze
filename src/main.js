@@ -78,14 +78,26 @@ crates.onChange = (k) => {
   crateEl.querySelector('span').textContent = CRATE_KINDS[k].hint;
 };
 // the runner (third person): loads beside the game; if it can't (an embed with no /models), V just says so
-// Third person is switched off until the hold is right (tune it on design/character); flip this to bring V back.
-const THIRD_PERSON = false;
+// V (or the 3P button on touch) switches between first and third person. Flip this to false to hide third person.
+const THIRD_PERSON = true;
 const runner = createRunner(scene);
 if (THIRD_PERSON && location.protocol.startsWith('http')) runner.load(location.origin); else runner.failed = true;
 const thirdCam = createThirdCam(world);
 let view = 'first';
 try { if (THIRD_PERSON && localStorage.getItem('ham.view') === 'third') view = 'third'; } catch {}
 const third = () => view === 'third' && runner.ready;
+// she runs in what you picked in the lobby (look and gun), and the 3P button shows where you are
+function dressRunner() {
+  try { runner.setLook(localStorage.getItem('ham.look') || 'rim'); runner.setGun(localStorage.getItem('ham.gun') || 'k7'); } catch {}
+}
+function paintView() {
+  const b = document.querySelector('.t-view');
+  if (!b) return;
+  b.hidden = !THIRD_PERSON;
+  b.firstElementChild.textContent = view === 'third' ? '1P' : '3P';
+  b.setAttribute('aria-label', view === 'third' ? 'Switch to first person' : 'Switch to third person');
+}
+paintView();
 let lastFire = -9, aimPose = 0;
 hud.setSeed(seed);
 hud.setKills(0, DRONES);
@@ -143,6 +155,7 @@ function endIntro() {
 }
 function startRun() {
   audio.init();
+  dressRunner();
   player.reset(world.spawn, 0);
   weapon.reset(); enemies.reset(); effects.clear(); hud.reset(); input.resetTouch();
   crates.reset(); enemies.lure = null;
@@ -538,6 +551,7 @@ function tick(dt, inp) {
           view = view === 'third' ? 'first' : 'third';
           try { localStorage.setItem('ham.view', view); } catch {}
           hud.message(view === 'third' ? 'Third person' : 'First person', 1.2);
+          paintView();
         } else hud.message(runner.failed ? 'Third person isn’t available here' : 'The runner is still loading', 1.6);
       }
       if (third()) {

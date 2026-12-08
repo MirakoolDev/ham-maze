@@ -69,6 +69,8 @@ export const LOOKS = {
 
   pink: { name: 'Pink glow', body: () => glowMaterial({ color: '#e8bccb', tint: '#ff9cbc', rim: '#ffe6ee', glow: '#ff6fa3', core: 0.07 }), eyes: '#ffffff' },
   frost: { name: 'Frost glass', body: () => glowMaterial({ color: '#c9dcea', tint: '#8fd4ff', rim: '#dff6ff', glow: '#5fd0ff', transmission: 0.75, core: 0.05 }), eyes: '#5ff4ff' },
+  pinkglow: { name: 'Pink glow', body: () => glowMaterial({ color: '#f2c4d4', tint: '#ff7fae', rim: '#fff0f5', glow: '#ff4f93', transmission: 0.4, core: 0.1 }), eyes: '#ffffff' },
+  yellow: { name: 'Yellow glow', body: () => glowMaterial({ color: '#f3e2b0', tint: '#ffd36a', rim: '#fff6dc', glow: '#ffc23a', transmission: 0.45, core: 0.08 }), eyes: '#fff3c4' },
   ember: { name: 'Ember (Blender export)', body: () => rimMaterial({ rim: 0xff5a2e, edge: 0xffe2d0 }), eyes: '#ffb08a' },
 };
 

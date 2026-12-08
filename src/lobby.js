@@ -26,10 +26,16 @@ const SKINS = [
   { id: 'rim', name: 'Blue glow', sw: 'radial-gradient(circle at 35% 30%, #3a3644, #07060a 70%)', glow: 'rgba(95, 244, 255, .7)' },
   { id: 'pearl', name: 'Pearl', sw: 'radial-gradient(circle at 35% 30%, #fff, #cfcadc 75%)', glow: 'rgba(230, 239, 255, .8)' },
   { id: 'pink', name: 'Pink glass', sw: 'radial-gradient(circle at 35% 30%, #ffe6ee, #e8bccb 75%)', glow: 'rgba(255, 111, 163, .6)' },
+  { id: 'pinkglow', name: 'Pink glow', sw: 'radial-gradient(circle at 35% 30%, #fff0f5, #f2c4d4 75%)', glow: 'rgba(255, 79, 147, .7)', note: 'From a Pink glow polaroid', locked: true, onlyOwned: true },
+  { id: 'yellow', name: 'Yellow glow', sw: 'radial-gradient(circle at 35% 30%, #fff6dc, #f3e2b0 75%)', glow: 'rgba(255, 194, 58, .7)', note: 'From a Yellow glow polaroid', locked: true, onlyOwned: true },
   { id: 'ember', name: 'Ember', sw: 'radial-gradient(circle at 35% 30%, #3a3644, #07060a 70%)', glow: 'rgba(255, 90, 46, .8)', note: 'Backers only', backer: true },
   { id: 'frost', name: 'Frost glass', sw: 'radial-gradient(circle at 35% 30%, #dff6ff, #c9dcea 75%)', glow: 'rgba(95, 208, 255, .5)', note: 'Coming soon', locked: true },
   { id: 'season', name: 'Season 1', sw: 'conic-gradient(#ff9a5c, #cdb0ff, #58b8b0, #ff9a5c)', glow: 'transparent', note: 'Unlocks in May', locked: true },
 ];
+// A polaroid's Outfit trait -> the look she wears. (The trait list's own `unlocks` covers only some of them.)
+// Season 1's suit isn't built yet: wearing one keeps her look and says so.
+const OUTFIT_LOOK = { 'Ember': 'ember', 'Blue glow': 'rim', 'Pink glow': 'pinkglow', 'Yellow glow': 'yellow', 'Pearl': 'pearl', 'Pink glass': 'pink', 'Frost glass': 'frost', 'Season 1': 'season' };
+const lookOf = (p) => (p && p.revealed && ((p.traits && OUTFIT_LOOK[p.traits.Outfit]) || p.skin)) || null;
 // What's new: the latest first. Short lines, one at a time.
 const NEWS = [
   'New in the maze: the Roller. It winds up, then rams. Jump it.',
@@ -117,10 +123,10 @@ export function createLobby({ seed, crates, sentries, rollers }) {
   try { gun = localStorage.getItem('ham.gun') || 'k7'; pfp = localStorage.getItem('ham.pfp'); } catch {}
   // what was picked last time; a polaroid's look or gun comes back once the wallet's polaroids load
   const want = { look, gun };
-  const ownSkins = () => new Set(polaroids.map((p) => p.skin).filter(Boolean));
+  const ownSkins = () => new Set(polaroids.map(lookOf).filter(Boolean));
   const ownGuns = () => ['k7', ...new Set(polaroids.map((p) => p.gun).filter((g) => g && g !== 'k7' && GUN_NAMES[g]))];
   const box = el.querySelector('.lb-swatches');
-  const locked = (s) => (s.locked || (s.backer && !backer)) && !ownSkins().has(s.id);
+  const locked = (s) => !LOOKS[s.id] || ((s.locked || (s.backer && !backer)) && !ownSkins().has(s.id)); // no model look yet (Season 1): locked for all
   const showName = (s) => {
     $('lookName').textContent = s.name;
     $('lookNote').textContent = ownSkins().has(s.id) && (s.locked || s.backer) ? 'From your polaroids' : locked(s) || s.backer ? s.note : '';
@@ -149,6 +155,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       b.setAttribute('aria-label', s.name + (s.note && (lk || s.backer) ? ` (${s.note})` : ''));
       b.setAttribute('aria-disabled', String(lk));
       b.setAttribute('aria-pressed', String(s.id === look));
+      b.hidden = !!s.onlyOwned && lk; // looks that only come from a polaroid show once you hold one
     }
   }
   if (locked(current())) look = 'rim';
@@ -184,7 +191,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     // ones still developing come first, so the button to develop them is never scrolled out of sight
     for (const p of [...polaroids].sort((a, c) => Number(a.revealed) - Number(c.revealed))) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'lb-pol';
-      const sw = p.skin && SW[p.skin];
+      const sw = SW[lookOf(p)];
       b.style.setProperty('--sw', sw ? sw.sw : 'linear-gradient(135deg, #e8e2f0, #c9c0d6)');
       const what = !p.revealed ? (dev[p.id] ? 'Developing…' : 'Sealed · tap to develop') : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
       b.innerHTML = '<i></i><b></b><span></span>';
@@ -222,7 +229,8 @@ export function createLobby({ seed, crates, sentries, rollers }) {
   function choose(p) {
     pfp = p ? p.id : null; store('ham.pfp', pfp);
     if (p) {
-      if (p.skin && LOOKS[p.skin]) { look = want.look = p.skin; store('ham.look', look); }
+      const lk = lookOf(p);
+      if (lk && LOOKS[lk]) { look = want.look = lk; store('ham.look', look); }
       gun = want.gun = p.gun && GUN_NAMES[p.gun] ? p.gun : 'k7'; store('ham.gun', gun);
     }
     spin = 1;
@@ -272,7 +280,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     const perk = p.perk && p.perk !== 'None' ? p.perk : '';
     const wearing = pfp === p.id;
     const label = wearing ? 'She’s running as this one' : 'Wear this one';
-    const note = [perk, traits].filter(Boolean).join(' · ');
+    const note = [perk, traits].filter(Boolean).join(' · ') + (lookOf(p) && !LOOKS[lookOf(p)] ? '. Her Season 1 suit arrives in May; until then she keeps her current look and takes this one’s gun and perk.' : '');
     if (!img[p.id] && imageOf) {
       img[p.id] = 'loading';
       imageOf(p).then((u) => { img[p.id] = u && u.length ? u : null; paintCard(); }).catch(() => { img[p.id] = null; paintCard(); });

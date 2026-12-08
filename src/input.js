@@ -89,6 +89,7 @@ export function createInput(canvas) {
       if (act === 'jump') pressed.add('Space');
       if (act === 'reload') pressed.add('KeyR');
       if (act === 'use') pressed.add('KeyQ');
+      if (act === 'view') pressed.add('KeyV');
       if (act === 'pause' && inp.onPause) inp.onPause();
     });
     const up = () => { if (act === 'fire') { t.fire = false; b.classList.remove('active'); } };

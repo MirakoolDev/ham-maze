@@ -94,6 +94,8 @@ body { background: var(--ink); color: var(--bone); overflow: hidden; font-family
 .t-jump { width: 60px; height: 60px; right: calc(20px + var(--gr) - 16px); bottom: calc(164px + var(--sab)); }
 .t-reload { width: 54px; height: 54px; right: calc(108px + var(--gr) - 16px); bottom: calc(126px + var(--sab)); }
 .t-pause { width: 42px; height: 42px; border-radius: 0; right: calc(12px + var(--gr) - 16px); top: calc(12px + var(--sat)); letter-spacing: .2em; }
+/* first / third person, beside pause */
+.t-view { width: 42px; height: 42px; border-radius: 12px; right: calc(12px + var(--gr) + 36px); top: calc(12px + var(--sat)); }
 .is-touch .h-ammo { bottom: auto; top: calc(64px + var(--sat)); }
 .is-touch .h-ammo-n { font-size: 44px; } .is-touch .h-pips { margin: 6px 0 5px; } .is-touch .h-pips i { height: 7px; width: 2px; }
 .is-touch .h-health { bottom: auto; top: calc(150px + var(--sat)); left: auto; right: var(--gr); text-align: right; }
