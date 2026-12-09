@@ -54,6 +54,10 @@ if (dev) {
   const ph = JSON.parse(fs.readFileSync('assets/pfp-placeholder.json', 'utf8'));
   fs.writeFileSync('dist/pfp/placeholder.json', JSON.stringify({ ...ph, image: 'https://www.ham3d.fun/pfp/cover.png' }));
   fs.copyFileSync('assets/pfp-cover.png', 'dist/pfp/cover.png');
+  // revealed metadata, served from the site while IPFS has no providers: <row>.json, images via the /pfp/img proxy
+  fs.mkdirSync('dist/pfp/meta', { recursive: true });
+  JSON.parse(fs.readFileSync('assets/pfp-meta.json', 'utf8')).forEach((m, row) => fs.writeFileSync(`dist/pfp/meta/${row}.json`,
+    JSON.stringify({ ...m, image: m.image.replace(/^ipfs:\/\/[^/]+\//, 'https://www.ham3d.fun/pfp/img/') })));
   // claude.ai artifact: the host supplies the document skeleton, so drop ours.
   const artifact = full
     .replace(/<!doctype html>\s*|<\/?html[^>]*>\s*|<\/?head>\s*|<\/?body>\s*/gi, '')
