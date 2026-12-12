@@ -20,6 +20,7 @@ const ABI = [
   'error TooEarly()', 'error AlreadySettled()', 'error NotSettled()', 'error ClaimClosed()', 'error NothingToClaim()',
   'event Entered(uint256 indexed day, address indexed player, uint32 attempt, bool free, uint256 paid)',
   'event RunSubmitted(uint256 indexed day, address indexed player, uint32 attempt, uint32 points, uint32 boosted, uint32 timeMs, bool best)',
+  'event DaySettled(uint256 indexed day, address[3] top, uint256[3] prize, uint256 treasury, uint256 rollover)',
 ];
 const RH_ABI = [
   'function entryFee() view returns (uint256)',
@@ -42,6 +43,7 @@ const RH_ABI = [
   'error NotTokenOwner()', 'error AlreadyClaimed()', 'error ClaimNotIntended()',
   'error WrongFee()', 'error BadSignature()', 'error DayClosed()', 'error BadTime()', 'error Paused()', 'error BadAttempt()', 'error NotPass()',
   'event RunPlayed(uint256 indexed day, address indexed player, uint32 attempt, uint256 tokenId, uint32 points, uint32 boosted, uint32 timeMs, bool paid)',
+  'event DaySettled(uint256 indexed day, uint256[3] topToken, uint256[3] prize, uint256 treasury, uint256 rollover)',
 ];
 // The repeat-run rule (HamRobinhood): each run after a wallet's first that day keeps fewer points.
 const REPEAT_ABI = [
@@ -159,6 +161,41 @@ export const chain = {
       }
     }));
     return places;
+  },
+
+  // Event logs for `days` (day numbers, or null for every day), oldest first. Reads from CHAIN.fromBlock (the
+  // contract's deploy block, when known); if the RPC refuses the whole range, it walks back in windows.
+  async _logs(event, days) {
+    const k = this.reader(), provider = k.runner;
+    const frag = k.interface.getEvent(event);
+    const topics = [frag.topicHash, days ? days.map((d) => '0x' + BigInt(d).toString(16).padStart(64, '0')) : null];
+    const base = { address: CHAIN.contract, topics };
+    const from = CHAIN.fromBlock || 0;
+    let raw;
+    try { raw = await provider.getLogs({ ...base, fromBlock: from, toBlock: 'latest' }); }
+    catch {
+      raw = [];
+      const WINDOW = 200000, latest = await provider.getBlockNumber();
+      for (let hi = latest, n = 0; hi >= from && n < 40; hi -= WINDOW, n++) {
+        raw.unshift(...await provider.getLogs({ ...base, fromBlock: Math.max(from, hi - WINDOW + 1), toBlock: hi }));
+      }
+    }
+    return raw.map((l) => ({ ...k.interface.parseLog(l).args.toObject(), block: l.blockNumber }));
+  },
+
+  /** Every recorded run on `days` (or every day): { day, player, token, points (as ranked), timeMs, paid }. */
+  async runs(days) {
+    if (this.payAfter()) {
+      return (await this._logs('RunPlayed', days)).map((e) => ({ day: Number(e.day), player: e.player, token: Number(e.tokenId), points: Number(e.boosted), timeMs: Number(e.timeMs), paid: e.paid }));
+    }
+    return (await this._logs('RunSubmitted', days)).map((e) => ({ day: Number(e.day), player: e.player, token: 0, points: Number(e.boosted), timeMs: Number(e.timeMs), paid: true }));
+  },
+
+  /** What each settled day paid its top three: { day, winners: [token or address], prizes: [ETH] }. */
+  async settlements(days) {
+    return (await this._logs('DaySettled', days)).map((e) => ({
+      day: Number(e.day), winners: (e.topToken || e.top).map((w) => (typeof w === 'bigint' ? Number(w) : w)), prizes: e.prize.map((v) => Number(formatEther(v))),
+    }));
   },
 
   /** A Score NFT's image (a data: URI) from its on-chain tokenURI. */

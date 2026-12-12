@@ -4,57 +4,56 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HAM Leaderboard</title>
-<meta name="description" content="Today's HAM pot, where it goes, the top three runs of today's maze, and every day before it.">
+<meta name="description" content="Every runner of today's HAM maze, ranked, with the pot and every day before it.">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
 <style>
   @font-face { font-family: 'Bread Island'; src: url('brand/bread-island.otf') format('opentype'); font-display: swap; }
   @font-face { font-family: 'Cabinet Grotesk'; src: url('brand/cabinet-grotesk.otf') format('opentype'); font-display: swap; }
-  /* The site's clean look (site/backers.html): plum and cream in the dark, bone paper and plum ink in the
-     light. No textures. The pot chart sits on a plum panel in both modes, like the story page's charts. */
+  /* Layout after fwa.fun's leaderboard: a title with a period switch, a strip of figures, then plain ranked
+     tables in rounded panels. Colours and type are HAM's clean site look: plum and cream in the dark, bone
+     paper and plum ink in the light, no textures. */
   :root {
-    --bg: #2a2733; --surface: #332f3e; --surface-2: #3b3647;
-    --line: rgba(255, 250, 242, 0.14); --ink: #fffaf2;
-    --muted: rgba(255, 250, 242, 0.72); --faint: rgba(255, 250, 242, 0.5);
+    --bg: #2a2733; --surface: #312d3b; --surface-2: #3a3546; --hover: rgba(255, 250, 242, 0.04);
+    --line: rgba(255, 250, 242, 0.12); --ink: #fffaf2;
+    --muted: rgba(255, 250, 242, 0.7); --faint: rgba(255, 250, 242, 0.48);
     --cream: #f6e4b4; --cream-hover: #fff1cc; --signal: #ff8fa6; --good: #8fe0b0; --bad: #ffb3b3;
+    --gold: #f6e4b4; --silver: #d9d4e4; --bronze: #e8b48f;
     --nav-bg: rgba(42, 39, 51, 0.9);
     --logo-filter: drop-shadow(0 1px 4px rgba(20, 16, 30, 0.4));
     --heading: 'Bread Island', Georgia, 'Times New Roman', serif;
     --display: 'Cabinet Grotesk', 'Segoe UI', system-ui, sans-serif;
-    /* the pot chart's own panel, the same in both modes */
-    --panel: #24212c; --panel-ink: #fffaf2; --panel-muted: rgba(255, 250, 242, 0.68); --panel-line: rgba(255, 250, 242, 0.12);
-    --s1: #f6e4b4; --s2: #ff8fa6; --s3: #c9b6f0; --s4: #bde2ff; --s5: #ff8a3d; --s6: #6f6a7a;
     color-scheme: dark;
   }
   @media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) {
-    --bg: #f7f2ea; --surface: #fffcf6; --surface-2: #efe8dd;
-    --line: rgba(42, 39, 51, 0.12); --ink: #2a2733;
-    --muted: rgba(42, 39, 51, 0.74); --faint: rgba(42, 39, 51, 0.54);
+    --bg: #f7f2ea; --surface: #fffcf6; --surface-2: #f1ebe1; --hover: rgba(42, 39, 51, 0.03);
+    --line: rgba(42, 39, 51, 0.11); --ink: #2a2733;
+    --muted: rgba(42, 39, 51, 0.72); --faint: rgba(42, 39, 51, 0.5);
     --cream: #2a2733; --cream-hover: #403a4d; --signal: #c93f66; --good: #1f8a54; --bad: #b3263c;
+    --gold: #b8860b; --silver: #7d7890; --bronze: #a8643a;
     --nav-bg: rgba(247, 242, 234, 0.9); --logo-filter: brightness(0) opacity(0.82);
     color-scheme: light; } }
   :root[data-theme="light"] {
-    --bg: #f7f2ea; --surface: #fffcf6; --surface-2: #efe8dd;
-    --line: rgba(42, 39, 51, 0.12); --ink: #2a2733;
-    --muted: rgba(42, 39, 51, 0.74); --faint: rgba(42, 39, 51, 0.54);
+    --bg: #f7f2ea; --surface: #fffcf6; --surface-2: #f1ebe1; --hover: rgba(42, 39, 51, 0.03);
+    --line: rgba(42, 39, 51, 0.11); --ink: #2a2733;
+    --muted: rgba(42, 39, 51, 0.72); --faint: rgba(42, 39, 51, 0.5);
     --cream: #2a2733; --cream-hover: #403a4d; --signal: #c93f66; --good: #1f8a54; --bad: #b3263c;
+    --gold: #b8860b; --silver: #7d7890; --bronze: #a8643a;
     --nav-bg: rgba(247, 242, 234, 0.9); --logo-filter: brightness(0) opacity(0.82);
     color-scheme: light; }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { background: var(--bg); color: var(--ink); margin: 0; font: 500 16px/1.6 var(--display); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+  body { background: var(--bg); color: var(--ink); margin: 0; font: 500 15px/1.5 var(--display); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
   body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--nav-bg); }
   a { color: inherit; }
-  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
-  .pad { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
-  .wrap { max-width: 1040px; margin: 0 auto; }
-  .num { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 4px; }
+  .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .wrap { max-width: 1180px; margin: 0 auto; }
 
-  /* nav, as on the backers page */
   header.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--nav-bg);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
-  .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 60px; max-width: 1160px; }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 60px; }
   .mark { display: inline-flex; align-items: center; gap: 10px; font: 900 20px/1 var(--heading); letter-spacing: 0.12em; color: var(--cream); text-decoration: none; }
   .mark img { width: 30px; height: auto; display: block; filter: var(--logo-filter); }
   .nav-links { display: flex; align-items: center; gap: 22px; }
@@ -64,118 +63,82 @@
     padding: 10px 16px; border-radius: 10px; background: var(--cream); color: var(--bg); border: 1px solid var(--cream);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(0, 0, 0, 0.14), 0 1px 2px rgba(20, 16, 30, 0.24); }
   .btn:hover { background: var(--cream-hover); border-color: var(--cream-hover); }
+  .btn.sm { padding: 7px 11px; font-size: 13px; border-radius: 8px; }
   .btn.quiet { background: transparent; color: var(--ink); border-color: var(--line); box-shadow: none; }
-  .btn.quiet:hover { border-color: var(--faint); background: transparent; }
+  .btn.quiet:hover { border-color: var(--faint); }
   .btn:disabled { opacity: 0.55; cursor: default; }
-  @media (max-width: 520px) { .nav-links a:not(.btn) { display: none; } }
+  @media (max-width: 560px) { .nav-links a:not(.btn) { display: none; } }
 
-  main { padding-block: 64px 0; }
-  .kicker { font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--signal); margin: 0 0 14px; }
-  h2 { font: 900 clamp(28px, 4.4vw, 40px)/1.05 var(--heading); color: var(--cream); letter-spacing: 0.01em; margin: 0 0 10px; text-wrap: balance; }
-  .sub { color: var(--muted); margin: 0 0 28px; max-width: 62ch; }
-  section + section { margin-top: 96px; }
+  main { padding-block: 40px 0; }
 
-  /* today: the pot, and the facts beside it */
-  .today { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 40px; align-items: end; }
-  .pot-v { font: 900 clamp(56px, 12vw, 120px)/0.92 var(--heading); color: var(--cream); letter-spacing: 0.005em; margin: 0; overflow-wrap: anywhere; }
-  .pot-v small { font-size: 0.34em; letter-spacing: 0.08em; margin-left: 0.25em; }
-  .pot-sub { color: var(--muted); margin: 16px 0 0; font-size: 17px; }
-  .facts { margin: 0; border-top: 1px solid var(--line); }
-  .facts div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--line); }
-  .facts dt { color: var(--muted); font-size: 14px; }
-  .facts dd { margin: 0; font-weight: 700; font-size: 17px; text-align: right; }
-  .facts dd.clock { font-size: 22px; letter-spacing: 0.02em; }
-  @media (max-width: 760px) { .today { grid-template-columns: 1fr; gap: 28px; } }
+  /* title row: name and subtitle, the period switch on the right */
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
+  h1 { font: 900 clamp(34px, 5vw, 44px)/1 var(--heading); color: var(--cream); letter-spacing: 0.01em; margin: 0; }
+  .lede { color: var(--muted); margin: 8px 0 0; font-size: 14px; }
+  .demo { margin-left: 10px; font: 600 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--signal); border: 1px solid currentColor; border-radius: 5px; padding: 3px 6px 2px; vertical-align: 8px; }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; max-width: 100%; overflow-x: auto; }
+  .seg button { font: 600 13px/1 var(--display); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .seg button:hover { color: var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
 
-  /* where the pot goes */
-  .split { background: var(--panel); color: var(--panel-ink); border-radius: 18px; padding: 28px; }
-  .bar { display: flex; height: 18px; border-radius: 999px; overflow: hidden; gap: 3px; }
-  .bar span { display: block; height: 100%; }
-  .legend { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 32px; }
-  .legend li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; padding: 12px 0; border-top: 1px solid var(--panel-line); }
-  .legend i { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
-  .legend b { font-weight: 700; }
-  .legend .amt { font-weight: 700; text-align: right; }
-  .legend small { grid-column: 2 / -1; color: var(--panel-muted); font-size: 13px; line-height: 1.45; }
-  .split-note { color: var(--panel-muted); font-size: 13px; margin: 18px 0 0; }
+  /* the strip of figures */
+  .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 28px 0 32px; }
+  .fig { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .fig span { display: block; color: var(--faint); font-size: 12px; }
+  .fig b { display: block; font-size: 22px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fig b small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+  @media (max-width: 720px) { .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
-  /* the podium */
-  .podium { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  @media (max-width: 860px) { .podium { grid-template-columns: 1fr; } }
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
-  .card.first { border-color: color-mix(in srgb, var(--cream) 45%, var(--line)); }
-  .art { aspect-ratio: 1; background: var(--surface-2); max-width: 100%; }
-  .art img { width: 100%; height: 100%; display: block; object-fit: cover; }
-  .card-b { padding: 20px 22px 22px; display: flex; flex-direction: column; gap: 14px; flex: 1; }
-  .card-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .place { font: 900 44px/0.9 var(--heading); color: var(--cream); }
-  .place sup { font-size: 0.4em; margin-left: 2px; vertical-align: 1.1em; letter-spacing: 0.04em; }
-  .prize { text-align: right; }
-  .prize b { display: block; font-size: 22px; font-weight: 700; line-height: 1.1; }
-  .prize small { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; }
-  .who { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .who a { text-decoration: none; } .who a:hover { text-decoration: underline; text-decoration-color: var(--line); }
-  .who small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-top: 1px solid var(--line); }
-  .stats div { padding-top: 12px; min-width: 0; }
-  .stats dt { color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
-  .stats dd { margin: 2px 0 0; font-weight: 700; font-size: 17px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-  .chip { font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
-  .chip.found { color: var(--good); border-color: color-mix(in srgb, var(--good) 40%, transparent); }
-  .chip.hold { color: var(--signal); border-color: color-mix(in srgb, var(--signal) 40%, transparent); }
-  .card.open { border-style: dashed; background: transparent; }
-  .card.open .card-b { justify-content: center; align-items: flex-start; min-height: 220px; }
-  .card.open p { margin: 0; color: var(--muted); }
+  /* the two tables */
+  .cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  @media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
+  h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  h2 small { font-size: 13px; font-weight: 500; color: var(--faint); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; table-layout: auto; }
+  th { font-size: 12px; font-weight: 600; color: var(--faint); text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  tbody tr:first-child td { border-top: 0; }
+  tbody tr:hover td { background: var(--hover); }
+  .r { text-align: right; }
+  td.rk { width: 52px; color: var(--muted); font-weight: 600; }
+  tr.p1 td.rk { color: var(--gold); } tr.p2 td.rk { color: var(--silver); } tr.p3 td.rk { color: var(--bronze); }
+  tr.p1 td.rk, tr.p2 td.rk, tr.p3 td.rk { font: 900 18px/1 var(--heading); }
+  td.who { max-width: 0; width: 100%; }
+  .runner { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .av { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .runner > span { min-width: 0; overflow: hidden; }
+  .runner a { font-weight: 700; text-decoration: none; }
+  .runner a:hover { text-decoration: underline; text-decoration-color: var(--line); }
+  .runner small { display: block; color: var(--faint); font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
+  td.pts, td.won { font-weight: 700; }
+  td.won small { display: block; color: var(--faint); font-size: 12px; font-weight: 500; }
+  td.won .btn { margin-top: 4px; }
+  td.dim { color: var(--faint); font-weight: 500; }
+  .fig b.clk { font-size: 20px; }
+  td.empty { padding: 40px 20px; text-align: center; color: var(--muted); white-space: normal; }
+  td.empty p { margin: 0 0 14px; }
+  @media (max-width: 620px) { .hide-sm, td.won small { display: none; } th, td { padding-inline: 10px; } td.rk { width: 34px; } .av { width: 22px; height: 22px; } .runner { gap: 8px; } }
 
-  /* previous days */
-  .days { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--surface); }
-  .day + .day { border-top: 1px solid var(--line); }
-  .day-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 16px; align-items: baseline; padding: 18px 22px; background: var(--surface-2); }
-  .day-d { font: 900 20px/1.1 var(--heading); color: var(--cream); }
-  .day-m { color: var(--muted); font-size: 14px; text-align: right; }
-  .day-m b { color: var(--ink); }
-  .tag { display: inline-block; font: 600 11px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; padding: 5px 8px 4px; border-radius: 6px; margin-left: 10px; vertical-align: 3px; }
+  /* days panel */
+  .days tbody tr { cursor: pointer; }
+  .days tbody tr[aria-selected="true"] td { background: var(--surface-2); }
+  .days td small { display: block; color: var(--faint); font-size: 12px; }
+  .tag { font: 600 11px/1 var(--display); padding: 4px 7px 3px; border-radius: 6px; display: inline-block; }
   .tag.paid { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
   .tag.open { color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
-  .wins { list-style: none; margin: 0; padding: 0; }
-  .wins li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto minmax(150px, auto); gap: 4px 16px; align-items: center; padding: 14px 22px; border-top: 1px solid var(--line); }
-  .wins .n { font: 900 18px/1 var(--heading); color: var(--cream); }
-  .wins .w { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
-  .wins .w a { text-decoration: none; } .wins .w a:hover { text-decoration: underline; text-decoration-color: var(--line); }
-  .wins .w small { display: block; font-weight: 500; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
-  .wins .p { color: var(--muted); font-size: 14px; text-align: right; white-space: nowrap; }
-  .wins .c { text-align: right; font-size: 13px; color: var(--muted); }
-  .wins .c b { color: var(--ink); }
-  .wins .c .btn { padding: 8px 12px; font-size: 13px; }
-  @media (max-width: 620px) {
-    .wins li { grid-template-columns: 28px minmax(0, 1fr) auto; }
-    .wins .c { grid-column: 2 / -1; text-align: left; }
-    .day-h { grid-template-columns: 1fr; } .day-m { text-align: left; }
-  }
-  .none { margin: 0; padding: 14px 22px; color: var(--faint); font-size: 14px; border-top: 1px solid var(--line); }
-  .settle { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--line); }
-  .settle span { color: var(--muted); font-size: 13px; flex: 1 1 240px; }
-  .act { margin: 0; padding: 0 22px 14px; font-size: 13px; color: var(--muted); }
-  .act.bad { color: var(--bad); }
-  .act a { color: var(--ink); }
-  .days-empty { padding: 28px 22px; color: var(--muted); margin: 0; }
+  .tag.live { color: var(--ink); background: var(--surface-2); }
+  .msg { margin: 12px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
+  .msg.bad { color: var(--bad); }
+  .msg a { color: var(--ink); }
 
-  /* how a day runs */
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 24px; counter-reset: s; }
-  .steps li { border-top: 2px solid var(--line); padding-top: 16px; min-width: 0; }
-  .steps li::before { counter-increment: s; content: counter(s, decimal-leading-zero); display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.2em; color: var(--signal); margin-bottom: 8px; }
-  .steps b { display: block; font-size: 17px; margin-bottom: 4px; }
-  .steps span { color: var(--muted); font-size: 14px; }
-  @media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; gap: 28px 20px; } }
+  .split { margin: 28px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 90ch; }
+  .split b { color: var(--ink); font-weight: 600; }
+  .split a { color: var(--ink); }
 
-  .status { font-size: 14px; color: var(--muted); min-height: 1.6em; margin: 18px 0 0; }
-  .status.bad { color: var(--bad); }
-  .demo { display: inline-block; margin-left: 10px; font: 600 11px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--signal); border: 1px solid currentColor; border-radius: 6px; padding: 5px 8px 4px; vertical-align: 1px; }
-
-  footer { margin-top: 120px; border-top: 1px solid var(--line); padding-block: 36px calc(56px + env(safe-area-inset-bottom, 0px)); }
-  footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 16px 24px; flex-wrap: wrap; color: var(--muted); font-size: 14px; max-width: 1160px; }
-  select { font: 600 13px/1 var(--display); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-left: 6px; }
+  footer { margin-top: 80px; border-top: 1px solid var(--line); padding-block: 28px calc(44px + env(safe-area-inset-bottom, 0px)); }
+  footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; color: var(--faint); font-size: 13px; }
+  select { font: 600 13px/1 var(--display); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-left: 6px; }
 </style>
 </head>
 <body>
@@ -192,56 +155,41 @@
 
 <main class="pad">
   <div class="wrap">
-    <section class="today" aria-labelledby="dayV">
+    <div class="head">
       <div>
-        <p class="kicker"><span id="dayV">Today&rsquo;s maze</span><span id="demoV" hidden class="demo">Demo data</span></p>
-        <p class="pot-v num" id="potV">&ndash;</p>
-        <p class="pot-sub" id="potSub">In today&rsquo;s pot</p>
+        <h1>Leaderboard<span id="demoV" class="demo" hidden>Demo</span></h1>
+        <p class="lede" id="ledeV">Today&rsquo;s maze</p>
       </div>
-      <dl class="facts">
-        <div><dt>Maze closes in</dt><dd class="clock num" id="clockV">&ndash;</dd></div>
-        <div><dt>Runs recorded today</dt><dd class="num" id="runsV">&ndash;</dd></div>
-        <div><dt>Entry to record a run</dt><dd class="num" id="feeV">&ndash;</dd></div>
-        <div><dt>Network</dt><dd id="netV">&ndash;</dd></div>
-      </dl>
-    </section>
-    <p class="status" id="statusV"></p>
-
-    <section aria-labelledby="splitL" id="splitS">
-      <p class="kicker">Where the pot goes</p>
-      <h2 id="splitL">Every entry lands in one pot.</h2>
-      <p class="sub">At 00:00 UTC the board locks. From 00:15 anyone can pay the day out, and the pot splits like this. These are today&rsquo;s figures as they stand, so they grow with every run.</p>
-      <div class="split">
-        <div class="bar" id="barV" role="img" aria-label="How today's pot splits"></div>
-        <ul class="legend" id="legendV"></ul>
-        <p class="split-note" id="splitNote"></p>
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-p="today" aria-pressed="true">Today</button>
+        <button type="button" data-p="yesterday" aria-pressed="false">Yesterday</button>
+        <button type="button" data-p="7d" aria-pressed="false">7 days</button>
+        <button type="button" data-p="all" aria-pressed="false">All time</button>
       </div>
-    </section>
+    </div>
 
-    <section aria-labelledby="topL">
-      <p class="kicker">Today&rsquo;s top three</p>
-      <h2 id="topL">The best runs of today&rsquo;s maze.</h2>
-      <p class="sub">Points come from reaching the monolith, how fast, and the kills on the way. Every recorded run is a Score NFT, and whoever holds a winning Score claims its prize.</p>
-      <div class="podium" id="podiumV"></div>
-    </section>
+    <div class="figs" id="figsV"></div>
 
-    <section aria-labelledby="pastL" id="pastS" hidden>
-      <p class="kicker">Previous days</p>
-      <h2 id="pastL">Paid out, and still to claim.</h2>
-      <p class="sub" id="pastSub">The last two weeks of mazes that had runs.</p>
-      <div class="days" id="pastV"></div>
-    </section>
+    <div class="cols">
+      <section aria-labelledby="boardT">
+        <h2><span id="boardT">Runners</span><small id="boardN"></small></h2>
+        <div class="panel"><table>
+          <thead id="boardH"></thead>
+          <tbody id="boardV"><tr><td class="empty">Loading&hellip;</td></tr></tbody>
+        </table></div>
+        <p class="msg" id="boardMsg"></p>
+      </section>
+      <section aria-labelledby="daysL">
+        <h2 id="daysL">Days<small>pick one to see its board</small></h2>
+        <div class="panel days"><table>
+          <thead><tr><th>Day</th><th class="r">Pot</th><th class="r">Status</th></tr></thead>
+          <tbody id="daysV"><tr><td class="empty" colspan="3">Loading&hellip;</td></tr></tbody>
+        </table></div>
+        <p class="msg" id="daysMsg"></p>
+      </section>
+    </div>
 
-    <section aria-labelledby="howL">
-      <p class="kicker">How a day runs</p>
-      <h2 id="howL">One maze, one pot, one day.</h2>
-      <ol class="steps">
-        <li><b>00:00 UTC</b><span>A new maze opens. Everyone gets the same one.</span></li>
-        <li><b>Play, then record</b><span>Practice as much as you like. Recording a run pays the entry and mints its Score.</span></li>
-        <li><b>00:15 UTC next day</b><span>Anyone can pay the day out. It costs a little gas.</span></li>
-        <li><b>7 days to claim</b><span>Start the claim, then collect 10 minutes later. Unclaimed prizes go back into the pot.</span></li>
-      </ol>
-    </section>
+    <p class="split">Each day&rsquo;s pot pays <b>40%</b>, <b>20%</b> and <b>10%</b> to the top three, <b>10%</b> to the backers, <b>10%</b> to the $PFWA buyback, and <b>10%</b> rolls into tomorrow. Every recorded run is a Score NFT; the wallet holding a winning Score claims its prize, in two steps 10 minutes apart, within 7 days. <a href="/story">How it works</a></p>
   </div>
 </main>
 
