@@ -28,6 +28,18 @@ const RH_ABI = [
   'function scores(uint256) view returns (uint64 day, address player, uint32 attempt, uint32 points, uint32 timeMs, uint32 kills, bool completed, bool holder)',
   'function playRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps, uint256 pass) r, bytes signature, address referrer) payable returns (uint256)',
   'function playFreeRun(tuple(uint32 points, uint32 timeMs, uint32 kills, bool completed, uint32 attempt, uint16 boostBps, uint256 pass) r, bytes signature, address referrer) returns (uint256)',
+  // the leaderboard: prizes belong to whoever holds the winning Score NFT; claiming is two steps, CLAIM_DELAY apart
+  'function ownerOf(uint256) view returns (address)',
+  'function prizeOf(uint256) view returns (uint256)',
+  'function claimIntentAt(uint256) view returns (uint256)',
+  'function claimed(uint256) view returns (bool)',
+  'function backersEndDay() view returns (uint256)',
+  'function tokenURI(uint256) view returns (string)',
+  'function settle(uint256)',
+  'function claimIntent(uint256)',
+  'function claimFinalize(uint256 tokenId, address to)',
+  'error TooEarly()', 'error AlreadySettled()', 'error NotSettled()', 'error ClaimClosed()', 'error NothingToClaim()',
+  'error NotTokenOwner()', 'error AlreadyClaimed()', 'error ClaimNotIntended()',
   'error WrongFee()', 'error BadSignature()', 'error DayClosed()', 'error BadTime()', 'error Paused()', 'error BadAttempt()', 'error NotPass()',
   'event RunPlayed(uint256 indexed day, address indexed player, uint32 attempt, uint256 tokenId, uint32 points, uint32 boosted, uint32 timeMs, bool paid)',
 ];
@@ -118,16 +130,42 @@ export const chain = {
   /** Today's pot, run count and podium (read-only, no wallet needed). */
   async today() {
     const k = this.reader();
-    const day = await k.currentDay();
-    const [info, fee] = await Promise.all([k.dayInfo(day), k.entryFee()]);
-    // HamRobinhood ranks Score tokens, not wallets: look up who played each of the top three
-    const who = this.payAfter()
-      ? await Promise.all(info.topToken.map(async (t) => (t === 0n ? ZeroAddress : (await k.scores(t)).player)))
-      : info.top;
+    const day = Number(await k.currentDay());
+    const [info, fee, backersEnd] = await Promise.all([
+      k.dayInfo(day), k.entryFee(), this.payAfter() ? k.backersEndDay().catch(() => 0n) : Promise.resolve(0n),
+    ]);
+    const end = Number(backersEnd);
     return {
-      day: Number(day), fee: formatEther(fee), pot: formatEther(info.pot), entries: Number(info.entryCount),
-      top: who.map((a, i) => ({ who: a, points: Number(info.topPoints[i]), timeMs: Number(info.topTime[i]) })).filter((t) => t.who !== ZeroAddress),
+      day, fee: formatEther(fee), pot: formatEther(info.pot), entries: Number(info.entryCount),
+      backersPaid: this.payAfter() && (end === 0 || day < end), backersEnd: end,
+      top: await this._podium(k, info, false),
     };
+  },
+
+  // A day's top three. HamRobinhood ranks Score NFTs, not wallets: each place carries its token, who
+  // played it, who holds it now (the holder claims), the run's kills and whether it reached the
+  // monolith, and, once the day is settled, its prize and claim state.
+  async _podium(k, info, settled) {
+    if (!this.payAfter()) {
+      return info.top.map((a, i) => ({ who: a, points: Number(info.topPoints[i]), timeMs: Number(info.topTime[i]) })).filter((t) => t.who !== ZeroAddress);
+    }
+    const places = info.topToken.map((t, i) => ({ token: Number(t), points: Number(info.topPoints[i]), timeMs: Number(info.topTime[i]) })).filter((p) => p.token);
+    await Promise.all(places.map(async (p) => {
+      const [s, owner] = await Promise.all([k.scores(p.token), k.ownerOf(p.token).catch(() => ZeroAddress)]);
+      Object.assign(p, { who: s.player, holder: owner, kills: Number(s.kills), completed: s.completed, freeRun: s.holder });
+      if (settled) {
+        const [prize, done, intent] = await Promise.all([k.prizeOf(p.token), k.claimed(p.token), k.claimIntentAt(p.token)]);
+        Object.assign(p, { prize: formatEther(prize), claimed: done, intentAt: Number(intent) });
+      }
+    }));
+    return places;
+  },
+
+  /** A Score NFT's image (a data: URI) from its on-chain tokenURI. */
+  async scoreImage(tokenId) {
+    const uri = await this.reader().tokenURI(tokenId);
+    const json = uri.startsWith('data:application/json;base64,') ? atob(uri.slice(29)) : uri.replace(/^data:application\/json[^,]*,/, '');
+    return JSON.parse(json).image || null;
   },
 
   // The `count` days before `before` (a day number), newest first. Same fields as today(), plus
@@ -136,13 +174,16 @@ export const chain = {
     const k = this.reader();
     const days = Array.from({ length: count }, (_, i) => before - 1 - i).filter((d) => d >= 0);
     const infos = await Promise.all(days.map((d) => k.dayInfo(d)));
-    const out = infos.map((info, i) => ({
-      day: days[i], pot: formatEther(info.pot), entries: Number(info.entryCount),
-      settled: Number(info.settledAt) > 0, settledAt: Number(info.settledAt),
-      top: info.top.map((a, j) => ({ who: a, points: Number(info.topPoints[j]), timeMs: Number(info.topTime[j]) })).filter((t) => t.who !== ZeroAddress),
+    const out = await Promise.all(infos.map(async (info, i) => {
+      const settled = Number(info.settledAt) > 0;
+      return {
+        day: days[i], pot: formatEther(info.pot), unclaimed: formatEther(info.unclaimed), entries: Number(info.entryCount),
+        settled, settledAt: Number(info.settledAt),
+        top: Number(info.entryCount) ? await this._podium(k, info, settled) : [],
+      };
     }));
-    // what each settled winner still has to claim (0 once claimed)
-    await Promise.all(out.filter((d) => d.settled).flatMap((d) => d.top.map(async (p) => { p.prize = formatEther(await k.prizeOf(d.day, p.who)); })));
+    // HamDailyRun: what each settled winner still has to claim (0 once claimed)
+    if (!this.payAfter()) await Promise.all(out.filter((d) => d.settled).flatMap((d) => d.top.map(async (p) => { p.prize = formatEther(await k.prizeOf(d.day, p.who)); })));
     return out;
   },
 
@@ -150,7 +191,7 @@ export const chain = {
   async settleDay(day) {
     await this.connect();
     await this._checkBalance();
-    const k = new Contract(CHAIN.contract, ABI, this.signer);
+    const k = new Contract(CHAIN.contract, this.payAfter() ? RH_ABI : ABI, this.signer);
     const tx = await k.settle(day);
     await tx.wait();
     return tx.hash;
@@ -162,6 +203,24 @@ export const chain = {
     await this._checkBalance();
     const k = new Contract(CHAIN.contract, ABI, this.signer);
     const tx = await k.claim(day);
+    await tx.wait();
+    return tx.hash;
+  },
+
+  /** HamRobinhood, step 1 of a prize claim: freezes the winning Score NFT; step 2 opens CLAIM_DELAY later. */
+  async claimStart(tokenId) {
+    await this.connect();
+    await this._checkBalance();
+    const tx = await new Contract(CHAIN.contract, RH_ABI, this.signer).claimIntent(tokenId);
+    await tx.wait();
+    return tx.hash;
+  },
+
+  /** HamRobinhood, step 2: pays the prize to the connected wallet (the Score NFT's holder). */
+  async claimFinish(tokenId) {
+    await this.connect();
+    await this._checkBalance();
+    const tx = await new Contract(CHAIN.contract, RH_ABI, this.signer).claimFinalize(tokenId, this.account);
     await tx.wait();
     return tx.hash;
   },
