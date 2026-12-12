@@ -3,22 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HAM Leaderboard</title>
-<meta name="description" content="Every runner of today's HAM maze, ranked, with the pot and every day before it.">
+<title>HAM Table</title>
+<meta name="description" content="The HAM Table: every runner of the day's maze, ranked, the pot and where it goes, any day you pick.">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
 <style>
-  @font-face { font-family: 'Bread Island'; src: url('brand/bread-island.otf') format('opentype'); font-display: swap; }
-  @font-face { font-family: 'Cabinet Grotesk'; src: url('brand/cabinet-grotesk.otf') format('opentype'); font-display: swap; }
-  /* Layout after fwa.fun's leaderboard: a title with a period switch, a strip of figures, then plain ranked
-     tables in rounded panels. Colours and type are HAM's clean site look: plum and cream in the dark, bone
-     paper and plum ink in the light, no textures. */
+  @font-face { font-family: 'Bread Island'; src: url('/brand/bread-island.otf') format('opentype'); font-display: swap; }
+  @font-face { font-family: 'Cabinet Grotesk'; src: url('/brand/cabinet-grotesk.otf') format('opentype'); font-display: swap; }
+  /* The HAM Table. Layout after fwa.fun's leaderboard (a day switch, a strip of figures, a plain ranked table in a
+     rounded panel), then the story page's sections: the pot bar and small cards on what moves the table.
+     HAM's clean look: plum and cream in the dark, bone paper and plum ink in the light. Bread Island for the
+     names and the numbers that matter, Cabinet Grotesk for everything read. No textures. */
   :root {
     --bg: #2a2733; --surface: #312d3b; --surface-2: #3a3546; --hover: rgba(255, 250, 242, 0.04);
     --line: rgba(255, 250, 242, 0.12); --ink: #fffaf2;
     --muted: rgba(255, 250, 242, 0.7); --faint: rgba(255, 250, 242, 0.48);
     --cream: #f6e4b4; --cream-hover: #fff1cc; --signal: #ff8fa6; --good: #8fe0b0; --bad: #ffb3b3;
-    --gold: #f6e4b4; --silver: #d9d4e4; --bronze: #e8b48f;
+    --gold: #f6e4b4; --silver: #d9d4e4; --bronze: #f2b48a;
+    --c1: #ff8fa6; --c2: #ffbccb; --c3: #ffc9a3; --c4: #bde2ff; --c5: #f6e4b4; --c6: #c9b6f0;
     --nav-bg: rgba(42, 39, 51, 0.9);
     --logo-filter: drop-shadow(0 1px 4px rgba(20, 16, 30, 0.4));
     --heading: 'Bread Island', Georgia, 'Times New Roman', serif;
@@ -30,7 +32,7 @@
     --line: rgba(42, 39, 51, 0.11); --ink: #2a2733;
     --muted: rgba(42, 39, 51, 0.72); --faint: rgba(42, 39, 51, 0.5);
     --cream: #2a2733; --cream-hover: #403a4d; --signal: #c93f66; --good: #1f8a54; --bad: #b3263c;
-    --gold: #b8860b; --silver: #7d7890; --bronze: #a8643a;
+    --gold: #b07d12; --silver: #7d7890; --bronze: #a8643a;
     --nav-bg: rgba(247, 242, 234, 0.9); --logo-filter: brightness(0) opacity(0.82);
     color-scheme: light; } }
   :root[data-theme="light"] {
@@ -38,19 +40,21 @@
     --line: rgba(42, 39, 51, 0.11); --ink: #2a2733;
     --muted: rgba(42, 39, 51, 0.72); --faint: rgba(42, 39, 51, 0.5);
     --cream: #2a2733; --cream-hover: #403a4d; --signal: #c93f66; --good: #1f8a54; --bad: #b3263c;
-    --gold: #b8860b; --silver: #7d7890; --bronze: #a8643a;
+    --gold: #b07d12; --silver: #7d7890; --bronze: #a8643a;
     --nav-bg: rgba(247, 242, 234, 0.9); --logo-filter: brightness(0) opacity(0.82);
     color-scheme: light; }
 
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
-  body { background: var(--bg); color: var(--ink); margin: 0; font: 500 15px/1.5 var(--display); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
+  body { background: var(--bg); color: var(--ink); margin: 0; font: 500 15px/1.55 var(--display); font-feature-settings: "tnum"; -webkit-font-smoothing: antialiased; }
   body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--nav-bg); }
   a { color: inherit; }
   :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; border-radius: 4px; }
   .pad { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-  .wrap { max-width: 1180px; margin: 0 auto; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .bi { font-family: var(--heading); font-weight: 900; letter-spacing: 0.01em; }
 
+  /* nav, as on the story and backers pages */
   header.nav { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 9; background: var(--nav-bg);
     backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
   .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 60px; }
@@ -69,74 +73,104 @@
   .btn:disabled { opacity: 0.55; cursor: default; }
   @media (max-width: 560px) { .nav-links a:not(.btn) { display: none; } }
 
-  main { padding-block: 40px 0; }
+  main { padding-block: 44px 0; }
+  .kicker { font-weight: 600; font-size: 12px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--signal); margin: 0 0 10px; }
 
-  /* title row: name and subtitle, the period switch on the right */
-  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; }
-  h1 { font: 900 clamp(34px, 5vw, 44px)/1 var(--heading); color: var(--cream); letter-spacing: 0.01em; margin: 0; }
-  .lede { color: var(--muted); margin: 8px 0 0; font-size: 14px; }
-  .demo { margin-left: 10px; font: 600 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--signal); border: 1px solid currentColor; border-radius: 5px; padding: 3px 6px 2px; vertical-align: 8px; }
-  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; max-width: 100%; overflow-x: auto; }
-  .seg button { font: 600 13px/1 var(--display); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  /* title: the HAM mark, the name, and the day switch */
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 28px; flex-wrap: wrap; }
+  .title { display: flex; align-items: center; gap: 18px; min-width: 0; }
+  .title img { width: clamp(52px, 8vw, 72px); height: auto; filter: var(--logo-filter); flex: none; }
+  h1 { font: 900 clamp(40px, 6.5vw, 64px)/0.95 var(--heading); color: var(--cream); letter-spacing: 0.01em; margin: 0; }
+  .lede { color: var(--muted); margin: 8px 0 0; font-size: 15px; }
+  .demo { margin-left: 10px; font: 600 10px/1 var(--display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--signal); border: 1px solid currentColor; border-radius: 5px; padding: 3px 6px 2px; vertical-align: 14px; }
+  .switch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
+  .seg button { font: 600 13px/1 var(--display); color: var(--muted); background: none; border: 0; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
   .seg button:hover { color: var(--ink); }
   .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+  .pick { display: inline-flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px 4px 3px 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .pick.on { border-color: color-mix(in srgb, var(--cream) 50%, var(--line)); color: var(--ink); }
+  .pick input { font: 600 13px/1 var(--display); color: var(--ink); background: var(--surface-2); border: 0; border-radius: 999px; padding: 7px 10px; }
+  .pick button { font: 600 15px/1 var(--display); color: var(--muted); background: none; border: 0; padding: 6px 7px; cursor: pointer; border-radius: 999px; }
+  .pick button:hover:not(:disabled) { color: var(--ink); background: var(--surface-2); }
+  .pick button:disabled { opacity: 0.35; cursor: default; }
 
   /* the strip of figures */
-  .figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 28px 0 32px; }
-  .fig { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
-  .fig span { display: block; color: var(--faint); font-size: 12px; }
-  .fig b { display: block; font-size: 22px; font-weight: 700; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .fig b small { font-size: 13px; font-weight: 600; color: var(--muted); margin-left: 3px; }
-  @media (max-width: 720px) { .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .figs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin: 30px 0 34px; }
+  .fig { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px 16px; min-width: 0; }
+  .fig > span { display: block; color: var(--faint); font-size: 12px; font-weight: 600; }
+  .fig b { display: block; font: 900 26px/1.15 var(--heading); color: var(--cream); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.01em; }
+  .fig b small { font: 600 12px/1 var(--display); color: var(--muted); margin-left: 4px; letter-spacing: 0.06em; }
+  .fig .btn { margin-top: 6px; }
+  .fig.pot { background: var(--cream); border-color: var(--cream); }
+  .fig.pot > span, .fig.pot b small { color: color-mix(in srgb, var(--bg) 70%, transparent); }
+  .fig.pot b { color: var(--bg); }
+  @media (max-width: 900px) { .figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fig.pot { grid-column: 1 / -1; } }
+  #clockV { font-size: 22px; }
+  @media (max-width: 560px) { h1 { white-space: nowrap; font-size: 40px; } .title { gap: 12px; } .title img { width: 44px; } .fig b { font-size: 22px; } #clockV { font-size: 18px; } }
 
-  /* the two tables */
-  .cols { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-  @media (max-width: 960px) { .cols { grid-template-columns: 1fr; } }
-  h2 { font-size: 17px; font-weight: 700; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-  h2 small { font-size: 13px; font-weight: 500; color: var(--faint); }
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  table { width: 100%; border-collapse: collapse; table-layout: auto; }
-  th { font-size: 12px; font-weight: 600; color: var(--faint); text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td { padding: 11px 14px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
+  /* the table */
+  h2 { font: 900 clamp(26px, 3.6vw, 34px)/1.05 var(--heading); color: var(--cream); margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+  .sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .sec-h small { font-size: 13px; color: var(--faint); }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { font-size: 12px; font-weight: 600; color: var(--faint); text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 12px 16px; border-top: 1px solid var(--line); vertical-align: middle; white-space: nowrap; }
   tbody tr:first-child td { border-top: 0; }
   tbody tr:hover td { background: var(--hover); }
   .r { text-align: right; }
-  td.rk { width: 52px; color: var(--muted); font-weight: 600; }
-  tr.p1 td.rk { color: var(--gold); } tr.p2 td.rk { color: var(--silver); } tr.p3 td.rk { color: var(--bronze); }
-  tr.p1 td.rk, tr.p2 td.rk, tr.p3 td.rk { font: 900 18px/1 var(--heading); }
+  td.rk { width: 56px; font: 900 18px/1 var(--heading); color: var(--faint); }
+  tr.p1 td.rk { color: var(--gold); font-size: 24px; } tr.p2 td.rk { color: var(--silver); font-size: 22px; } tr.p3 td.rk { color: var(--bronze); font-size: 21px; }
+  tr.p1 td { background: color-mix(in srgb, var(--gold) 6%, transparent); }
   td.who { max-width: 0; width: 100%; }
-  .runner { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .av { width: 28px; height: 28px; border-radius: 50%; flex: none; }
+  .runner { display: flex; align-items: center; gap: 11px; min-width: 0; }
+  .av { width: 30px; height: 30px; border-radius: 50%; flex: none; }
   .runner > span { min-width: 0; overflow: hidden; }
   .runner a { font-weight: 700; text-decoration: none; }
   .runner a:hover { text-decoration: underline; text-decoration-color: var(--line); }
   .runner small { display: block; color: var(--faint); font-size: 12px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
-  td.pts, td.won { font-weight: 700; }
+  td.pts { font-weight: 700; }
+  td.won { font-weight: 700; }
   td.won small { display: block; color: var(--faint); font-size: 12px; font-weight: 500; }
   td.won .btn { margin-top: 4px; }
   td.dim { color: var(--faint); font-weight: 500; }
-  .fig b.clk { font-size: 20px; }
-  td.empty { padding: 40px 20px; text-align: center; color: var(--muted); white-space: normal; }
-  td.empty p { margin: 0 0 14px; }
-  @media (max-width: 620px) { .hide-sm, td.won small { display: none; } th, td { padding-inline: 10px; } td.rk { width: 34px; } .av { width: 22px; height: 22px; } .runner { gap: 8px; } }
-
-  /* days panel */
-  .days tbody tr { cursor: pointer; }
-  .days tbody tr[aria-selected="true"] td { background: var(--surface-2); }
-  .days td small { display: block; color: var(--faint); font-size: 12px; }
-  .tag { font: 600 11px/1 var(--display); padding: 4px 7px 3px; border-radius: 6px; display: inline-block; }
-  .tag.paid { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
-  .tag.open { color: var(--signal); background: color-mix(in srgb, var(--signal) 14%, transparent); }
-  .tag.live { color: var(--ink); background: var(--surface-2); }
+  td.empty { padding: 48px 20px; text-align: center; color: var(--muted); white-space: normal; }
+  td.empty p { margin: 0 0 16px; }
+  td.empty .bi { display: block; font-size: 24px; color: var(--cream); margin-bottom: 6px; }
+  .more { display: block; width: 100%; font: 600 13px/1 var(--display); color: var(--muted); background: none; border: 0; border-top: 1px solid var(--line); padding: 14px; cursor: pointer; }
+  .more:hover { color: var(--ink); background: var(--hover); }
   .msg { margin: 12px 0 0; font-size: 13px; color: var(--muted); min-height: 1.4em; }
   .msg.bad { color: var(--bad); }
   .msg a { color: var(--ink); }
+  @media (max-width: 640px) { .hide-sm, td.won small { display: none; } th, td { padding-inline: 10px; } td.rk { width: 36px; } .av { width: 24px; height: 24px; } .runner { gap: 8px; } }
 
-  .split { margin: 28px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 90ch; }
-  .split b { color: var(--ink); font-weight: 600; }
-  .split a { color: var(--ink); }
+  /* sections below the table */
+  section.block { margin-top: 88px; }
+  .intro { color: var(--muted); max-width: 64ch; margin: 10px 0 0; }
+  .bar { display: flex; height: 64px; border-radius: 14px; overflow: hidden; margin-top: 30px; gap: 3px; }
+  .bar div { display: flex; align-items: flex-end; padding: 10px 12px; font: 900 15px/1 var(--heading); color: #2a2733; min-width: 0; }
+  .legend { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; margin-top: 24px; }
+  .legend div { min-width: 0; }
+  .legend h4 { font-weight: 700; font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  .legend h4 i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
+  .legend b { display: block; font: 900 20px/1.2 var(--heading); color: var(--cream); margin: 6px 0 4px; }
+  .legend p { color: var(--muted); font-size: 13px; margin: 0; }
+  @media (max-width: 900px) { .legend { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bar div span { display: none; } .bar { height: 44px; } }
 
-  footer { margin-top: 80px; border-top: 1px solid var(--line); padding-block: 28px calc(44px + env(safe-area-inset-bottom, 0px)); }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 28px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .cards { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 20px 22px; min-width: 0; }
+  .card .kicker { margin-bottom: 8px; }
+  .card h3 { font: 900 22px/1.1 var(--heading); color: var(--cream); margin: 0 0 8px; letter-spacing: 0.01em; }
+  .card p { color: var(--muted); font-size: 14px; margin: 0; }
+  .card .num { display: flex; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+  .card .num span { font: 600 12px/1 var(--display); border: 1px solid var(--line); border-radius: 999px; padding: 6px 9px; color: var(--ink); }
+  .card.soon { border-style: dashed; background: transparent; }
+
+  footer { margin-top: 96px; border-top: 1px solid var(--line); padding-block: 28px calc(44px + env(safe-area-inset-bottom, 0px)); }
   footer .wrap { display: flex; justify-content: space-between; align-items: center; gap: 12px 24px; flex-wrap: wrap; color: var(--faint); font-size: 13px; }
   select { font: 600 13px/1 var(--display); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; margin-left: 6px; }
 </style>
@@ -144,7 +178,7 @@
 <body>
 <header class="nav pad">
   <div class="wrap">
-    <a class="mark" href="/" aria-label="HAM: play the game"><img src="brand/logo.png" alt="" width="30" height="31"><span>HAM</span></a>
+    <a class="mark" href="/" aria-label="HAM: play the game"><img src="/brand/logo.png" alt="" width="30" height="31"><span>HAM</span></a>
     <nav class="nav-links" aria-label="Pages">
       <a href="/story">How it works</a>
       <a href="/nfts">Scores</a>
@@ -156,46 +190,118 @@
 <main class="pad">
   <div class="wrap">
     <div class="head">
-      <div>
-        <h1>Leaderboard<span id="demoV" class="demo" hidden>Demo</span></h1>
-        <p class="lede" id="ledeV">Today&rsquo;s maze</p>
+      <div class="title">
+        <img src="/brand/logo.png" alt="" width="72" height="74">
+        <div>
+          <h1>HAM Table<span id="demoV" class="demo" hidden>Demo</span></h1>
+          <p class="lede" id="ledeV">Today&rsquo;s maze</p>
+        </div>
       </div>
-      <div class="seg" role="group" aria-label="Period">
-        <button type="button" data-p="today" aria-pressed="true">Today</button>
-        <button type="button" data-p="yesterday" aria-pressed="false">Yesterday</button>
-        <button type="button" data-p="7d" aria-pressed="false">7 days</button>
-        <button type="button" data-p="all" aria-pressed="false">All time</button>
+      <div class="switch">
+        <div class="seg" role="group" aria-label="Day">
+          <button type="button" data-p="today" aria-pressed="true">Today</button>
+          <button type="button" data-p="yesterday" aria-pressed="false">Yesterday</button>
+        </div>
+        <label class="pick" id="pickL">
+          <span>Day</span>
+          <button type="button" id="prevD" aria-label="The day before">&lsaquo;</button>
+          <input type="date" id="dateI" aria-label="Pick a day">
+          <button type="button" id="nextD" aria-label="The day after">&rsaquo;</button>
+        </label>
+        <div class="seg" role="group" aria-label="Period">
+          <button type="button" data-p="7d" aria-pressed="false">7 days</button>
+          <button type="button" data-p="all" aria-pressed="false">All time</button>
+        </div>
       </div>
     </div>
 
     <div class="figs" id="figsV"></div>
 
-    <div class="cols">
-      <section aria-labelledby="boardT">
-        <h2><span id="boardT">Runners</span><small id="boardN"></small></h2>
-        <div class="panel"><table>
+    <section aria-labelledby="boardT">
+      <div class="sec-h"><h2 id="boardT">Today&rsquo;s runners</h2><small id="boardN"></small></div>
+      <div class="panel">
+        <table>
           <thead id="boardH"></thead>
           <tbody id="boardV"><tr><td class="empty">Loading&hellip;</td></tr></tbody>
-        </table></div>
-        <p class="msg" id="boardMsg"></p>
-      </section>
-      <section aria-labelledby="daysL">
-        <h2 id="daysL">Days<small>pick one to see its board</small></h2>
-        <div class="panel days"><table>
-          <thead><tr><th>Day</th><th class="r">Pot</th><th class="r">Status</th></tr></thead>
-          <tbody id="daysV"><tr><td class="empty" colspan="3">Loading&hellip;</td></tr></tbody>
-        </table></div>
-        <p class="msg" id="daysMsg"></p>
-      </section>
-    </div>
+        </table>
+        <button class="more" id="moreB" type="button" hidden></button>
+      </div>
+      <p class="msg" id="boardMsg"></p>
+    </section>
 
-    <p class="split">Each day&rsquo;s pot pays <b>40%</b>, <b>20%</b> and <b>10%</b> to the top three, <b>10%</b> to the backers, <b>10%</b> to the $PFWA buyback, and <b>10%</b> rolls into tomorrow. Every recorded run is a Score NFT; the wallet holding a winning Score claims its prize, in two steps 10 minutes apart, within 7 days. <a href="/story">How it works</a></p>
+    <section class="block" aria-labelledby="potT">
+      <p class="kicker">The pot</p>
+      <h2 id="potT">Where <span id="potWhose">today&rsquo;s</span> pot goes.</h2>
+      <p class="intro" id="potIntro">Every recorded run pays its entry into the day&rsquo;s pot. From 00:15 UTC the next day anyone can pay it out, and it splits six ways. These are the figures as they stand.</p>
+      <div class="bar" id="barV" aria-hidden="true"></div>
+      <div class="legend" id="legendV"></div>
+    </section>
+
+    <section class="block" aria-labelledby="moveT">
+      <p class="kicker">What moves the table</p>
+      <h2 id="moveT">Small things that add up.</h2>
+      <div class="cards">
+        <article class="card">
+          <p class="kicker">Ranking</p>
+          <h3>Monolith first</h3>
+          <p>A run that reaches the monolith scores far above one that doesn&rsquo;t. Then the faster time and the kills on the way. Each wallet is ranked by its best run of the day.</p>
+        </article>
+        <article class="card">
+          <p class="kicker">Repeat runs</p>
+          <h3>The first counts most</h3>
+          <p>Play as often as you like. Each run you record after your first that day keeps a little less of its points.</p>
+          <div class="num"><span>1st 100%</span><span>2nd 92%</span><span>3rd 84%</span><span>&hellip; never under 60%</span></div>
+        </article>
+        <article class="card">
+          <p class="kicker">Streaks</p>
+          <h3>Come back daily</h3>
+          <p>Finish on consecutive days and your HAM Points grow: 10% more for each day in a row, up to 50% on day six.</p>
+          <div class="num"><span>Day 2 +10%</span><span>Day 4 +30%</span><span>Day 6 +50%</span></div>
+        </article>
+        <article class="card">
+          <p class="kicker">Holders</p>
+          <h3>Free runs and a bonus</h3>
+          <p>A Jordy in HAM polaroid gives a free run every week, a Home key one every day, and so does a backer pass. A holder&rsquo;s free run that places earns 10% on top of its prize.</p>
+          <div class="num"><a class="btn sm quiet" href="https://opensea.io/collection/jordy-in-ham" target="_blank" rel="noopener">Jordy in HAM &#8599;</a></div>
+        </article>
+        <article class="card">
+          <p class="kicker">Referrals</p>
+          <h3>Bring your crew</h3>
+          <p>When a player you brought places, you earn 5% of their prize. Get three of them playing on the same day and it&rsquo;s 10%. It comes out of the buyback share, never the winner&rsquo;s.</p>
+        </article>
+        <article class="card soon">
+          <p class="kicker">Coming next</p>
+          <h3>Power-Ups</h3>
+          <p>Guns you keep, sold in sealed packs: Marker, Freeze, Pulse, Blinker and Snare. The day&rsquo;s first pack is about $1, and each one sold makes the next dearer. Back to $1 at midnight UTC.</p>
+          <div class="num"><a class="btn sm quiet" href="/nfts">See the guns</a></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="claimT">
+      <p class="kicker">Prizes</p>
+      <h2 id="claimT">Who gets paid, and how.</h2>
+      <div class="cards">
+        <article class="card">
+          <h3>The Score is the ticket</h3>
+          <p>Every recorded run mints a Score NFT. The prize goes to whichever wallet holds the winning Score when it&rsquo;s claimed, not necessarily the one that played it.</p>
+        </article>
+        <article class="card">
+          <h3>Two steps, 10 minutes</h3>
+          <p>Start the claim from the table above. It freezes the Score so it can&rsquo;t be sold mid-claim, then Collect opens 10 minutes later.</p>
+        </article>
+        <article class="card">
+          <h3>Seven days</h3>
+          <p>A prize waits 7 days after its day is paid out. Anything left unclaimed goes back into the pot for everyone.</p>
+        </article>
+      </div>
+    </section>
   </div>
 </main>
 
 <footer class="pad">
   <div class="wrap">
-    <span>Read straight off the chain. No wallet needed. Updates every 15 seconds.</span>
+    <span>Read straight off the chain. No wallet needed to look. Updates every 15 seconds.</span>
     <label>Network<select id="netSel"></select></label>
   </div>
 </footer>

@@ -1,6 +1,6 @@
-// The leaderboard: every runner of a day, ranked, read straight off the chain (each recorded run is an event),
-// plus 7-day and all-time boards and the list of days. No wallet needed to read it; a wallet is only asked
-// for when someone pays a day out or claims a prize. ?demo shows made-up data with the same layout.
+// The HAM Table: every runner of a day, ranked, read straight off the chain (each recorded run is an event),
+// any day picked from the calendar, plus 7-day and all-time tables and the day's pot split. No wallet needed to
+// read it; a wallet is only asked for to pay a day out or claim a prize. ?demo shows made-up data.
 import { CHAINS, CHAIN, CHAIN_KEY, setChain } from './config.js';
 import { chain } from './chain.js';
 
@@ -14,14 +14,16 @@ sel.addEventListener('change', () => setChain(sel.value));
 
 // ── formatting ──────────────────────────────────────────────────────────────
 const eth = (v, d = 4) => `${Number(v).toFixed(d)} ETH`;
-const ethN = (v, d = 4) => `${Number(v).toFixed(d)}<small>ETH</small>`;
-const short = (a) => a.slice(0, 6) + '…' + a.slice(-4);
+const ethB = (v, d = 4) => `${Number(v).toFixed(d)}<small>ETH</small>`;
+const short = (a) => (innerWidth < 640 ? a.slice(0, 5) : a.slice(0, 6)) + '…' + a.slice(-4);
 const clock = (ms) => { const s = ms / 1000, m = Math.floor(s / 60); return `${m}:${(s - m * 60).toFixed(2).padStart(5, '0')}`; };
 const fmtDay = (d, o = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(d * 86400000).toLocaleDateString('en-GB', { ...o, timeZone: 'UTC' });
 const longDay = (d) => fmtDay(d, { weekday: 'long', day: 'numeric', month: 'long' });
+const iso = (d) => new Date(d * 86400000).toISOString().slice(0, 10);
 const left = (s) => (s < 3600 ? `${Math.max(1, Math.round(s / 60))}m` : s < 86400 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : `${Math.floor(s / 86400)}d ${Math.round((s % 86400) / 3600)}h`);
 const num = (n) => n.toLocaleString('en-US');
 const SHARE = [0.4, 0.2, 0.1];
+const PAGE = 50;
 
 // A runner's avatar: two of HAM's colours picked from the address, as a soft gradient
 const PAL = ['#ff8fa6', '#bde2ff', '#c9b6f0', '#f6e4b4', '#ff8a3d', '#8fe0b0', '#ffccdd', '#9fb8e8'];
@@ -34,18 +36,17 @@ const runnerCell = (a, sub) => `<td class="who"><div class="runner">${avatar(a)}
 
 // ── state ───────────────────────────────────────────────────────────────────
 let api = chain;
-let today = null; // chain.today()
-let days = []; // pastDays, newest first (today not included)
+let today = null; // api.today()
 let period = 'today'; // 'today' | 'yesterday' | '7d' | 'all' | a day number
-const cache = new Map(); // board key -> { at, data }
+let shown = PAGE;
+const cache = new Map(); // key -> { at, data }
 
 const dayOf = (p) => (p === 'today' ? today.day : p === 'yesterday' ? today.day - 1 : typeof p === 'number' ? p : null);
 
-// ── the day board ───────────────────────────────────────────────────────────
+// ── a day's table ───────────────────────────────────────────────────────────
 async function dayBoard(d) {
   const isToday = d === today.day;
-  const info = isToday ? { ...today, settled: false } : days.find((x) => x.day === d) || (await api.pastDays(d + 1, 1))[0];
-  const runs = await api.runs([d]);
+  const [info, runs] = await Promise.all([isToday ? { ...today, settled: false } : api.pastDays(d + 1, 1).then((x) => x[0]), api.runs([d])]);
   const by = new Map();
   for (const r of runs) {
     const k = r.player.toLowerCase();
@@ -69,15 +70,15 @@ function prizeCell(b, row) {
   const parts = row.places.map((pl) => {
     const est = Number(info.pot) * SHARE[pl.i];
     if (!info.settled) return `${eth(est)}<small>${b.isToday ? 'if the day ended now' : 'once the day is paid out'}</small>`;
+    const prize = Number(pl.prize || 0);
     if (!RH) {
-      const prize = Number(pl.prize || 0);
-      if (prize === 0) return `Claimed`;
+      if (prize === 0) return 'Claimed';
       if (now > info.settledAt + 7 * 86400) return `${eth(prize)}<small>not claimed in time</small>`;
-      return `${eth(prize)}<button class="btn sm" data-claim="${info.day}">Claim</button>`;
+      return `${eth(prize)}<br><button class="btn sm" data-claim="${info.day}">Claim</button>`;
     }
-    const prize = Number(pl.prize || 0), held = pl.holder && pl.holder.toLowerCase() !== pl.who.toLowerCase() ? ` · held by ${short(pl.holder)}` : '';
+    const held = pl.holder && pl.holder.toLowerCase() !== pl.who.toLowerCase() ? ` · held by ${short(pl.holder)}` : '';
     if (pl.claimed) return `Claimed<small>Score #${pl.token}</small>`;
-    if (prize === 0) return `<span class="dim">Unclaimed</span><small>back in the pot</small>`;
+    if (prize === 0) return '<span class="dim">Unclaimed</span><small>back in the pot</small>';
     if (!pl.intentAt) {
       if (now > info.settledAt + 7 * 86400) return `${eth(prize)}<small>not claimed in time</small>`;
       return `${eth(prize)}<small>Score #${pl.token}${held} · ${left(info.settledAt + 7 * 86400 - now)} left</small><button class="btn sm" data-start="${pl.token}">Claim</button>`;
@@ -89,21 +90,24 @@ function prizeCell(b, row) {
 }
 
 function renderDay(b) {
-  const { info, isToday } = b;
-  $('ledeV').textContent = isToday ? `Today’s maze · ${longDay(b.d)}` : `${longDay(b.d)} · ${info.settled ? 'paid out' : 'not paid out yet'}`;
-  const now = Date.now() / 1000;
-  const status = isToday ? '<b class="clk" id="clockV"></b>'
-    : `<b>${!info.settled ? (now >= (b.d + 1) * 86400 + 900 ? 'Ready to pay out' : 'Paying out soon') : (info.top || []).some((p) => Number(p.prize) > 0 && !p.claimed) ? 'Prizes to claim' : 'Paid out'}</b>`;
+  const { info, isToday } = b, now = Date.now() / 1000;
+  $('ledeV').textContent = isToday ? `Today’s maze · ${longDay(b.d)}` : `${longDay(b.d)} · ${info.settled ? 'paid out' : 'waiting to be paid out'}`;
+  let status;
+  if (isToday) status = '<span>Closes in</span><b id="clockV">–</b>';
+  else if (!info.settled && now >= (b.d + 1) * 86400 + 900 && info.entries) status = `<span>Status</span><b>Ready</b><button class="btn sm" data-settle="${b.d}">${(info.top || []).length ? 'Pay out this day' : 'Roll the pot over'}</button>`;
+  else if (!info.settled) status = `<span>Status</span><b>${info.entries ? 'Pays out 00:15' : 'No runs'}</b>`;
+  else status = `<span>Status</span><b>${(info.top || []).some((p) => Number(p.prize) > 0 && !p.claimed) ? 'To claim' : 'Paid out'}</b>`;
   $('figsV').innerHTML = `
-    <div class="fig"><span>${isToday ? 'Pot so far' : 'Pot'}</span><b>${ethN(info.pot)}</b></div>
+    <div class="fig pot"><span>${isToday ? 'Pot so far' : 'The pot'}</span><b>${ethB(info.pot)}</b></div>
     <div class="fig"><span>Runners</span><b>${num(b.rows.length)}</b></div>
     <div class="fig"><span>Runs recorded</span><b>${num(Math.max(b.runs, info.entries || 0))}</b></div>
-    <div class="fig"><span>${isToday ? 'Closes in' : 'Status'}</span>${status}</div>`;
-  if (isToday) tickClock();
-  $('boardT').textContent = isToday ? 'Today’s runners' : `Runners · ${fmtDay(b.d)}`;
-  $('boardN').textContent = b.rows.length ? `${num(b.rows.length)} ranked by their best run` : '';
-  $('boardH').innerHTML = '<tr><th>#</th><th>Runner</th><th class="r hide-sm">Runs</th><th class="r hide-sm">Time</th><th class="r">Points</th><th class="r">Prize</th></tr>';
-  $('boardV').innerHTML = b.rows.length ? b.rows.map((r, i) => {
+    <div class="fig"><span>1st place</span><b>${ethB(Number(info.pot) * 0.4)}</b></div>
+    <div class="fig">${status}</div>`;
+  tickClock();
+  $('boardT').textContent = isToday ? 'Today’s runners' : `Runners, ${fmtDay(b.d)}`;
+  $('boardN').textContent = b.rows.length ? `${num(b.rows.length)} runner${b.rows.length === 1 ? '' : 's'}, ranked by their best run` : '';
+  $('boardH').innerHTML = '<tr><th>#</th><th>Runner</th><th class="r hide-sm">Runs</th><th class="r hide-sm">Best time</th><th class="r">Points</th><th class="r">Prize</th></tr>';
+  $('boardV').innerHTML = b.rows.length ? b.rows.slice(0, shown).map((r, i) => {
     const place = r.places ? Math.min(...r.places.map((p) => p.i)) + 1 : 0;
     return `<tr class="${place ? 'p' + place : ''}">
       <td class="rk">${i + 1}</td>
@@ -113,10 +117,12 @@ function renderDay(b) {
       <td class="r pts">${num(r.best.points)}</td>
       ${prizeCell(b, r)}
     </tr>`;
-  }).join('') : `<tr><td class="empty" colspan="6"><p>${isToday ? 'Nobody has recorded a run yet today. The top spot is open.' : 'No runs were recorded this day.'}</p>${isToday ? '<a class="btn" href="/">Play today’s maze</a>' : ''}</td></tr>`;
+  }).join('') : `<tr><td class="empty" colspan="6"><span class="bi">${isToday ? 'The top spot is open.' : 'Nobody ran this one.'}</span><p>${isToday ? 'Nobody has recorded a run yet today.' : 'No runs were recorded on this day.'}</p>${isToday ? '<a class="btn" href="/">Play today’s maze</a>' : ''}</td></tr>`;
+  more(b.rows.length);
+  renderSplit(info.pot, isToday ? 'today’s' : `${fmtDay(b.d)}’s`, info);
 }
 
-// ── the 7-day and all-time boards ───────────────────────────────────────────
+// ── the 7-day and all-time tables ───────────────────────────────────────────
 async function periodBoard(p) {
   const list = p === '7d' ? Array.from({ length: 7 }, (_, i) => today.day - i) : null;
   const [runs, setts] = await Promise.all([api.runs(list), api.settlements(list)]);
@@ -143,16 +149,17 @@ async function periodBoard(p) {
 }
 
 function renderPeriod(b) {
-  $('ledeV').textContent = b.p === '7d' ? `The last 7 days, ranked by prizes won, then points` : 'Every day since the pot opened, ranked by prizes won, then points';
+  $('ledeV').textContent = b.p === '7d' ? 'The last 7 days, ranked by prizes won, then points' : 'Every day since the pot opened, ranked by prizes won, then points';
   $('figsV').innerHTML = `
-    <div class="fig"><span>Prizes won</span><b>${ethN(b.paid)}</b></div>
+    <div class="fig pot"><span>Prizes won</span><b>${ethB(b.paid)}</b></div>
     <div class="fig"><span>Runners</span><b>${num(b.rows.length)}</b></div>
     <div class="fig"><span>Runs recorded</span><b>${num(b.runs)}</b></div>
-    <div class="fig"><span>Days played</span><b>${num(b.dayCount)}</b></div>`;
-  $('boardT').textContent = b.p === '7d' ? 'Runners · 7 days' : 'Runners · all time';
+    <div class="fig"><span>Days played</span><b>${num(b.dayCount)}</b></div>
+    <div class="fig"><span>Today’s pot</span><b>${ethB(today.pot)}</b></div>`;
+  $('boardT').textContent = b.p === '7d' ? 'The last 7 days' : 'All time';
   $('boardN').textContent = b.rows.length ? `${num(b.rows.length)} runners` : '';
   $('boardH').innerHTML = '<tr><th>#</th><th>Runner</th><th class="r hide-sm">Days</th><th class="r hide-sm">Runs</th><th class="r hide-sm">Top 3</th><th class="r">Points</th><th class="r">Won</th></tr>';
-  $('boardV').innerHTML = b.rows.length ? b.rows.map((r, i) => `<tr class="${i < 3 && r.won > 0 ? 'p' + (i + 1) : ''}">
+  $('boardV').innerHTML = b.rows.length ? b.rows.slice(0, shown).map((r, i) => `<tr class="${i < 3 && r.won > 0 ? 'p' + (i + 1) : ''}">
       <td class="rk">${i + 1}</td>
       ${runnerCell(r.player, '')}
       <td class="r hide-sm">${r.days.size}</td>
@@ -160,38 +167,49 @@ function renderPeriod(b) {
       <td class="r hide-sm">${r.wins || '–'}</td>
       <td class="r pts">${num(r.total)}</td>
       <td class="r won${r.won ? '' : ' dim'}">${r.won ? eth(r.won) : '–'}</td>
-    </tr>`).join('') : '<tr><td class="empty" colspan="7"><p>No runs recorded yet.</p><a class="btn" href="/">Play today’s maze</a></td></tr>';
+    </tr>`).join('') : '<tr><td class="empty" colspan="7"><span class="bi">Nothing yet.</span><p>No runs recorded in this stretch.</p><a class="btn" href="/">Play today’s maze</a></td></tr>';
+  more(b.rows.length);
+  renderSplit(today.pot, 'today’s', today);
 }
 
-// ── the days panel ──────────────────────────────────────────────────────────
-function renderDays() {
-  const now = Date.now() / 1000, sel = dayOf(period);
-  const rows = [{ day: today.day, pot: today.pot, entries: today.entries, live: true }, ...days.filter((d) => d.entries > 0)];
-  $('daysV').innerHTML = rows.map((d) => {
-    let st;
-    if (d.live) st = '<span class="tag live">Live</span>';
-    else if (!d.settled) st = now >= (d.day + 1) * 86400 + 900 ? `<button class="btn sm quiet" data-settle="${d.day}">${d.top.length ? 'Pay out' : 'Roll over'}</button>` : '<span class="tag open">Pays out 00:15</span>';
-    else st = d.top.some((p) => Number(p.prize) > 0 && !p.claimed) ? '<span class="tag open">To claim</span>' : '<span class="tag paid">Paid out</span>';
-    return `<tr data-day="${d.day}" aria-selected="${d.day === sel}" tabindex="0">
-      <td>${d.live ? 'Today' : fmtDay(d.day)}<small>${num(d.entries)} run${d.entries === 1 ? '' : 's'}</small></td>
-      <td class="r">${eth(d.pot)}</td>
-      <td class="r">${st}</td></tr>`;
-  }).join('');
+function more(total) {
+  const m = $('moreB');
+  m.hidden = total <= shown;
+  m.textContent = `Show all ${num(total)} runners`;
+}
+
+// ── the pot split, the story page's bar with the day's own figures ──────────
+function renderSplit(pot, whose, info) {
+  pot = Number(pot);
+  const backers = !RH || info.backersPaid !== false;
+  const parts = [
+    ['First', 40, 'var(--c1)', 'To whoever holds the highest-scoring Score.'],
+    ['Second', 20, 'var(--c2)', 'To the holder of the runner-up.'],
+    ['Third', 10, 'var(--c3)', 'To the holder of third place.'],
+    ...(backers ? [['Backers', 10, 'var(--c4)', 'The FundingWorks campaign backers, through June 4, 2027.']] : []),
+    ['$PFWA buyback', 10, 'var(--c5)', 'Holder bonuses and referral rewards come out of this first.'],
+    ['Rollover', backers ? 10 : 20, 'var(--c6)', 'Starts tomorrow’s pot, so no day opens at zero.'],
+  ];
+  $('potWhose').textContent = whose;
+  $('barV').innerHTML = parts.map(([, p, c]) => `<div style="flex:${p};background:${c}"><span>${p}%</span></div>`).join('');
+  $('legendV').innerHTML = parts.map(([n, p, c, t]) => `<div><h4><i style="background:${c}"></i>${n}, ${p}%</h4><b>${eth(pot * p / 100)}</b><p>${t}</p></div>`).join('');
 }
 
 // ── drawing and refreshing ──────────────────────────────────────────────────
 let drawing = 0;
 async function draw(force = false) {
-  const n = ++drawing, key = String(period);
+  const n = ++drawing, key = String(period), d = dayOf(period);
   document.querySelectorAll('.seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.p === key)));
-  const d = dayOf(period);
+  $('pickL').classList.toggle('on', typeof period === 'number');
+  $('dateI').value = d !== null ? iso(d) : '';
+  $('prevD').disabled = d === null;
+  $('nextD').disabled = d === null || d >= today.day;
   try {
     let b = cache.get(key);
-    const stale = !b || force || (d === today.day || period === '7d' || period === 'all') && Date.now() - b.at > 14000;
-    if (stale) { b = { at: Date.now(), data: d !== null ? await dayBoard(d) : await periodBoard(period) }; cache.set(key, b); }
+    const live = d === today.day || period === '7d' || period === 'all';
+    if (!b || force || (live && Date.now() - b.at > 14000)) { b = { at: Date.now(), data: d !== null ? await dayBoard(d) : await periodBoard(period) }; cache.set(key, b); }
     if (n !== drawing) return;
     d !== null ? renderDay(b.data) : renderPeriod(b.data);
-    renderDays();
     $('boardMsg').textContent = ''; $('boardMsg').className = 'msg';
   } catch (e) {
     console.warn(e);
@@ -201,11 +219,18 @@ async function draw(force = false) {
   }
 }
 
+function go(p) {
+  if (typeof p === 'number') p = p === today.day ? 'today' : p === today.day - 1 ? 'yesterday' : p;
+  if (p !== period) shown = PAGE;
+  period = p;
+  draw();
+}
+
 async function refresh(force = false) {
   if (!DEMO && !chain.enabled()) return notLive();
   try {
     today = await api.today();
-    if (force || !days.length || days[0].day !== today.day - 1) days = (await api.pastDays(today.day, 14));
+    $('dateI').max = iso(today.day);
   } catch (e) {
     $('boardMsg').textContent = 'Can’t read the chain right now. Trying again in a moment.';
     $('boardMsg').className = 'msg bad';
@@ -218,8 +243,8 @@ function notLive() {
   $('ledeV').textContent = `The pot opens on ${CHAIN.name} soon. You can play the maze now.`;
   $('figsV').innerHTML = '';
   $('boardH').innerHTML = '';
-  $('boardV').innerHTML = '<tr><td class="empty"><p>No board yet.</p><a class="btn" href="/">Play the maze</a></td></tr>';
-  $('daysV').innerHTML = '<tr><td class="empty" colspan="3">No days yet.</td></tr>';
+  $('boardV').innerHTML = '<tr><td class="empty"><span class="bi">No table yet.</span><p>The table fills up once the pot opens.</p><a class="btn" href="/">Play the maze</a></td></tr>';
+  renderSplit(0, 'each day’s', {});
 }
 
 function tickClock() {
@@ -230,19 +255,18 @@ function tickClock() {
   el.textContent = `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
 }
 
-document.querySelector('.seg').addEventListener('click', (e) => {
+document.querySelectorAll('.seg').forEach((s) => s.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-p]');
-  if (!b || !today) return;
-  period = b.dataset.p;
-  draw();
+  if (b && today) go(b.dataset.p);
+}));
+$('dateI').addEventListener('change', (e) => {
+  if (!today || !e.target.value) return;
+  const d = Math.floor(Date.parse(e.target.value + 'T00:00:00Z') / 86400000);
+  go(Math.min(d, today.day));
 });
-const pickDay = (tr) => {
-  const d = Number(tr.dataset.day);
-  period = d === today.day ? 'today' : d === today.day - 1 ? 'yesterday' : d;
-  draw();
-};
-$('daysV').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-day]'); if (tr && !e.target.closest('button')) pickDay(tr); });
-$('daysV').addEventListener('keydown', (e) => { const tr = e.target.closest('tr[data-day]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickDay(tr); } });
+$('prevD').addEventListener('click', (e) => { e.preventDefault(); const d = dayOf(period); if (d !== null) go(d - 1); });
+$('nextD').addEventListener('click', (e) => { e.preventDefault(); const d = dayOf(period); if (d !== null && d < today.day) go(d + 1); });
+$('moreB').addEventListener('click', () => { shown = Infinity; draw(); });
 
 // ── wallet actions: pay a day out, claim a prize ────────────────────────────
 const WHY = {
@@ -258,7 +282,7 @@ const WHY = {
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-settle], button[data-claim], button[data-start], button[data-finish]');
   if (!b || b.disabled) return;
-  const msg = b.closest('#daysV') ? $('daysMsg') : $('boardMsg');
+  const msg = $('boardMsg');
   msg.className = 'msg';
   if (DEMO) { msg.textContent = 'This is demo data, so nothing is sent.'; return; }
   const ds = b.dataset, label = b.textContent;
@@ -281,18 +305,18 @@ document.addEventListener('click', async (e) => {
   }
 });
 
-// ── demo data (?demo): a made-up week of runs with the same shapes as the chain reads ──
+// ── demo data (?demo): a made-up stretch of runs with the same shapes as the chain reads ──
 function demoApi() {
   const T = Math.floor(Date.now() / 86400000), now = Date.now() / 1000;
   let seed = 7;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  const wallets = Array.from({ length: 34 }, () => '0x' + Array.from({ length: 40 }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join(''));
+  const wallets = Array.from({ length: 64 }, () => '0x' + Array.from({ length: 40 }, () => '0123456789abcdef'[Math.floor(rnd() * 16)]).join(''));
   const all = [];
   let token = 0;
-  for (let d = T - 9; d <= T; d++) {
-    const n = d === T ? 58 : 70 + Math.floor(rnd() * 60);
+  for (let d = T - 13; d <= T; d++) {
+    const n = d === T ? 78 : 90 + Math.floor(rnd() * 70);
     for (let i = 0; i < n; i++) {
-      const w = wallets[Math.floor(Math.pow(rnd(), 1.6) * wallets.length)];
+      const w = wallets[Math.floor(Math.pow(rnd(), 1.5) * wallets.length)];
       const found = rnd() < 0.55, timeMs = Math.floor((found ? 80 : 30) * 1000 + rnd() * 110000);
       all.push({ day: d, player: w, token: ++token, timeMs, points: Math.floor(found ? 5200 + (190000 - timeMs) / 40 + rnd() * 900 : 900 + rnd() * 2600) });
     }
@@ -304,15 +328,16 @@ function demoApi() {
     return [...best.values()].sort((a, b) => b.points - a.points).slice(0, 3).map((r) => ({ token: r.token, who: r.player, holder: r.player, points: r.points, timeMs: r.timeMs }));
   };
   const dayObj = (d) => {
+    if (d < T - 13) return { day: d, pot: '0', entries: 0, settled: false, settledAt: 0, top: [] };
     const settled = d <= T - 2, settledAt = (d + 1) * 86400 + 1400;
     const top = podium(d).map((p, i) => settled ? { ...p, prize: d === T - 2 ? (Number(potOf(d)) * SHARE[i]).toFixed(4) : '0', claimed: d !== T - 2, intentAt: d === T - 2 && i === 0 ? now - 200 : 0 } : p);
-    return { day: d, pot: potOf(d), entries: all.filter((r) => r.day === d).length, settled, settledAt: settled ? settledAt : 0, top };
+    return { day: d, pot: potOf(d), entries: all.filter((r) => r.day === d).length, settled, settledAt: settled ? settledAt : 0, top, backersPaid: true };
   };
   return {
-    today: async () => ({ day: T, fee: '0.0003', pot: potOf(T), entries: all.filter((r) => r.day === T).length, top: podium(T) }),
-    pastDays: async (before, count) => Array.from({ length: count }, (_, i) => before - 1 - i).map((d) => (d >= T - 9 ? dayObj(d) : { day: d, pot: '0', entries: 0, settled: false, settledAt: 0, top: [] })),
+    today: async () => ({ day: T, fee: '0.0003', pot: potOf(T), entries: all.filter((r) => r.day === T).length, top: podium(T), backersPaid: true }),
+    pastDays: async (before, count) => Array.from({ length: count }, (_, i) => dayObj(before - 1 - i)),
     runs: async (ds) => all.filter((r) => !ds || ds.includes(r.day)),
-    settlements: async (ds) => Array.from({ length: 8 }, (_, i) => T - 2 - i).filter((d) => !ds || ds.includes(d))
+    settlements: async (ds) => Array.from({ length: 12 }, (_, i) => T - 2 - i).filter((d) => !ds || ds.includes(d))
       .map((d) => ({ day: d, winners: podium(d).map((p) => p.token), prizes: podium(d).map((_, i) => Number(potOf(d)) * SHARE[i]) })),
   };
 }

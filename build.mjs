@@ -122,7 +122,7 @@ ${body}
   for (const [file, route, desc] of [
     ['dist/index.html', '/', 'A daily maze shooter. Everyone gets the same maze; reach the monolith fastest and the top three split the pot. Every run is an NFT you keep.'],
     ['dist/practice.html', '/practice', 'Practice today\'s HAM maze: same maze, same sentries, no wallet and no pot. Learn the route, then play for it.'],
-    ['dist/leaderboard.html', '/leaderboard', 'Today\'s HAM pot, the top three runs of today\'s maze, and every day before it.'],
+    ['dist/leaderboard.html', '/leaderboard', 'The HAM Table: every runner of the day\'s maze, ranked, the pot and where it goes, any day you pick.'],
     ['dist/story.html', '/story', 'HAM is a daily maze shooter. Every run becomes a Score NFT, the top three split the pot, and nothing launches a new coin.'],
     ['dist/backers.html', '/backers', 'Everyone who holds a HAM Backer Pass, by pass number and ENS name.'],
     ['dist/nfts.html', '/nfts', 'The HAM NFTs: Scores drawn from the day\'s real maze, and Power-Up guns sold in sealed packs.'],
