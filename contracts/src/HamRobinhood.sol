@@ -66,8 +66,8 @@ contract HamRobinhood {
     uint256 public constant STREAK_MAX_BPS = 5000; // reached on day 6
     uint256 public constant REFEREE_DELAY = 2 days; // a new referee key only takes effect after this
 
-    string public constant name = "HAM Score";
-    string public constant symbol = "HAMSCORE";
+    string public constant name = "ham3d.fun Results";
+    string public constant symbol = "HAMRESULTS";
 
     struct GameConfig {
         uint8 mazeSize;
@@ -680,7 +680,7 @@ contract HamRobinhood {
             ? IHamScoreArt(scoreArt).render(tokenId, s.day, s.points, s.timeMs, s.kills, s.completed, isSealed)
             : _plainSvg(s, idStr);
         string memory json = string.concat(
-            '{"name":"HAM Score #', idStr,
+            '{"name":"ham3d.fun Results #', idStr,
             '","description":"A played run of HAM. Whoever holds this NFT claims its prize if it ranks top 3 for the day, not necessarily whoever played it.",',
             '"image":"data:image/svg+xml;base64,', _base64(bytes(svg)), '",',
             '"attributes":', _attributes(s, isSealed), '}'
@@ -705,7 +705,7 @@ contract HamRobinhood {
     function _plainSvg(ScoreRecord memory s, string memory idStr) internal pure returns (string memory) {
         return string.concat(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#2a2733"/>',
-            '<text x="100" y="104" font-family="monospace" font-size="13" fill="#f6e4b4" text-anchor="middle">HAM Score No. ', idStr, ': ', _toString(s.points), ' pts</text></svg>'
+            '<text x="100" y="104" font-family="monospace" font-size="13" fill="#f6e4b4" text-anchor="middle">ham3d.fun Results No. ', idStr, ': ', _toString(s.points), ' pts</text></svg>'
         );
     }
 
