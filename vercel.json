@@ -9,6 +9,10 @@
     {
       "path": "/api/settle",
       "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/pack-money",
+      "schedule": "5 0 * * *"
     }
   ],
   "rewrites": [

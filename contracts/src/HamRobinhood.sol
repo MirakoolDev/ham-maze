@@ -462,6 +462,14 @@ contract HamRobinhood {
         emit PotSeeded(day, msg.sender, msg.value);
     }
 
+    /// @notice Add ETH to whatever day it is when this lands. Power-Up pack money arrives this way from
+    /// Ethereum through Robinhood's bridge, about 10 minutes after it was sent, so it can't name a day.
+    function fundToday() external payable {
+        uint256 day = currentDay();
+        _days[day].pot += uint128(msg.value);
+        emit PotSeeded(day, msg.sender, msg.value);
+    }
+
     // ── Settling and claiming ──────────────────────────────────────────────────
     function settle(uint256 day) external {
         if (block.timestamp < (day + 1) * 1 days + SETTLE_DELAY) revert TooEarly();

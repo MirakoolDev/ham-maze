@@ -277,14 +277,116 @@ contract HamPowerUpsTest is Test {
         assertEq(pu.priceNow(), 0.001 ether);
     }
 
-    function test_withdrawGoesWhereTheOwnerSays() public {
+    function test_ownerCanOnlyWithdrawStrayEth() public {
         _open();
-        (uint256 cost,) = pu.quote(4);
         _buy(alice, 4);
         address vault = makeAddr("vault");
         vm.prank(owner);
         pu.withdraw(vault);
-        assertEq(vault.balance, cost);
+        assertEq(vault.balance, 0, "pack money is booked, not the owner's");
+        vm.deal(address(pu), address(pu).balance + 1 ether); // sent here by mistake
+        vm.prank(owner);
+        pu.withdraw(vault);
+        assertEq(vault.balance, 1 ether);
+    }
+
+    // ── where the money goes ────────────────────────────────────────────────────
+    function test_eachSaleSplits10_10_80() public {
+        _open();
+        (uint256 cost,) = pu.quote(5);
+        _buy(alice, 5);
+        assertEq(pu.backersOwed(), cost / 10);
+        assertEq(pu.buybackOwed(), cost / 10);
+        assertEq(pu.potOwed(), cost - 2 * (cost / 10));
+        assertEq(address(pu).balance, cost, "overpay went back");
+    }
+
+    function test_afterTheBackersEndTheirShareGoesToThePot() public {
+        _open();
+        vm.warp(pu.BACKERS_END());
+        (uint256 cost,) = pu.quote(3);
+        _buy(alice, 3);
+        assertEq(pu.backersOwed(), 0);
+        assertEq(pu.potOwed(), cost - cost / 10);
+    }
+
+    function test_paySharesSendsBothTenPercents() public {
+        _open();
+        _buy(alice, 6);
+        uint256 b = pu.backersOwed();
+        uint256 bb = pu.buybackOwed();
+        pu.payShares(); // no addresses yet: stays booked
+        assertEq(pu.backersOwed(), b);
+        address backers = makeAddr("backers");
+        address vault = makeAddr("buyback");
+        vm.prank(owner);
+        pu.setPayees(backers, vault);
+        vm.prank(bob); // anyone
+        pu.payShares();
+        assertEq(backers.balance, b);
+        assertEq(vault.balance, bb);
+        assertEq(pu.backersOwed() + pu.buybackOwed(), 0);
+    }
+
+    function test_aPayeeThatRefusesDoesntBlockTheOther() public {
+        _open();
+        _buy(alice, 6);
+        uint256 bb = pu.buybackOwed();
+        address vault = makeAddr("buyback");
+        address refuser = address(new Refuser());
+        vm.prank(owner);
+        pu.setPayees(refuser, vault);
+        pu.payShares();
+        assertEq(vault.balance, bb);
+        assertGt(pu.backersOwed(), 0);
+    }
+
+    function test_sendToPotBridgesTheShareToFundToday() public {
+        _open();
+        for (uint256 i; i < 5; ++i) _buy(alice, 20);
+        MockInbox inbox = new MockInbox();
+        PotSink game = new PotSink();
+        address refund = makeAddr("refund");
+        vm.prank(owner);
+        pu.setPotRoute(address(inbox), address(game), refund, 0.003 ether);
+        uint256 share = pu.potOwed();
+        uint256 fee = 0.0005 ether + 200_000 * 0.01 gwei;
+        vm.prank(bob); // anyone
+        pu.sendToPot(0.0005 ether, 200_000, 0.01 gwei);
+        assertEq(pu.potOwed(), 0);
+        assertEq(inbox.paid(), share);
+        assertEq(inbox.to(), address(game));
+        assertEq(inbox.refund(), refund);
+        assertEq(game.funded(), share - fee, "the pot gets the share minus the bridge fee");
+        assertEq(address(pu).balance, pu.backersOwed() + pu.buybackOwed());
+    }
+
+    function test_sendToPotCapsTheBridgeFee() public {
+        _open();
+        for (uint256 i; i < 5; ++i) _buy(alice, 20);
+        vm.expectRevert(HamPowerUps.NoRoute.selector);
+        pu.sendToPot(0.0005 ether, 200_000, 0.01 gwei);
+        _route();
+        vm.expectRevert(HamPowerUps.BadBridgeFee.selector);
+        pu.sendToPot(0.003 ether, 200_000, 1 gwei); // over maxBridgeFee
+        vm.expectRevert(HamPowerUps.BadBridgeFee.selector);
+        pu.sendToPot(0.0005 ether, 50_000, 0.01 gwei); // too little L2 gas
+    }
+
+    function _route() internal {
+        address inbox = address(new MockInbox());
+        address game = address(new PotSink());
+        address refund = makeAddr("refund");
+        vm.prank(owner);
+        pu.setPotRoute(inbox, game, refund, 0.003 ether);
+    }
+
+    function test_sendToPotWaitsForEnoughToBeWorthIt() public {
+        _open();
+        _buy(alice, 1); // about 0.00044 ETH to the pot
+        _route();
+        vm.expectRevert(HamPowerUps.TooLittle.selector);
+        pu.sendToPot(0.0005 ether, 200_000, 0.01 gwei);
     }
 
     // ── art ─────────────────────────────────────────────────────────────────────
@@ -401,3 +503,33 @@ contract HamPowerUpsTest is Test {
         return string(h);
     }
 }
+
+/// Stands in for Robinhood's Delayed Inbox: keeps the fee, delivers the call value like the bridge does.
+contract MockInbox {
+    uint256 public paid;
+    address public to;
+    address public refund;
+
+    function createRetryableTicket(
+        address to_, uint256 l2CallValue, uint256 maxSubmissionCost, address excessFeeRefundAddress, address,
+        uint256 gasLimit, uint256 maxFeePerGas, bytes calldata data
+    ) external payable returns (uint256) {
+        require(msg.value == l2CallValue + maxSubmissionCost + gasLimit * maxFeePerGas, "value");
+        paid = msg.value;
+        to = to_;
+        refund = excessFeeRefundAddress;
+        (bool ok,) = to_.call{value: l2CallValue}(data);
+        require(ok, "l2 call");
+        return 1;
+    }
+}
+
+contract PotSink {
+    uint256 public funded;
+
+    function fundToday() external payable {
+        funded += msg.value;
+    }
+}
+
+contract Refuser {}

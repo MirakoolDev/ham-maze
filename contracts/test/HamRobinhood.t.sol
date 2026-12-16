@@ -432,4 +432,13 @@ contract HamRobinhoodTest is Test {
     function _potOn(uint256 d) internal view returns (uint256 pot) {
         (pot,,,,,,) = run.dayInfo(d);
     }
+
+    /// @notice Bridged pack money joins whichever day is open when it lands.
+    function test_fundTodayAddsToTheOpenDay() public {
+        uint256 before = _potOn(run.currentDay());
+        vm.deal(alice, 1 ether);
+        vm.prank(alice);
+        run.fundToday{value: 0.3 ether}();
+        assertEq(_potOn(run.currentDay()) - before, 0.3 ether);
+    }
 }

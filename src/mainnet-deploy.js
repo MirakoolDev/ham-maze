@@ -56,6 +56,8 @@ async function deployIt(name, signer, args) {
 const sent = async (txp) => { const tx = await txp; await tx.wait(); return { hash: tx.hash }; };
 const part = (i) => '0x' + A.pfpTraits.table.slice(2 + i * 12288, 2 + (i + 1) * 12288); // 6,144 bytes each
 
+// Robinhood Chain's Delayed Inbox on Ethereum (docs.robinhood.com/chain/protocol-contracts; its bridge's rollup reports chain 4663)
+const RH_INBOX = '0x1A07cc4BD17E0118BdB54D70990D2158AbAD7a2D';
 const STEPS = [
   // Robinhood Chain: the game
   { id: 'rh-game', chain: 'robinhood', group: 'rh', title: 'Deploy the game (HamRobinhood)', why: 'The daily maze: entry fees, the pot, prizes, Score NFTs, streaks.',
@@ -104,6 +106,10 @@ const STEPS = [
     run: async (w) => { const r = await deployIt('HamPowerUps', w.signer, [w.account]); S.addr.powerUps = r.address; S.art = 0; return r; } },
   { id: 'pu-keeper', chain: 'ethereum', group: 'pu', title: 'Let the referee post run tallies', why: 'HamPowerUps.setGame(keeper, true): the keeper posts each gun’s runs and kills from Robinhood.', owner: true,
     run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setGame(addrField('puKeeper', 'Keeper'), true)) },
+  { id: 'pu-payees', chain: 'ethereum', group: 'pu', title: 'Set where the two 10% shares go', why: 'HamPowerUps.setPayees(backers, buyback): 10% of pack money to the backers (through June 4, 2027), 10% to the $PFWA buyback.', owner: true,
+    run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setPayees(addrField('puBackers', 'Backers'), addrField('puBuyback', 'Buyback'))) },
+  { id: 'pu-route', chain: 'ethereum', group: 'pu', title: 'Send the 80% pot share to the Robinhood game', why: `HamPowerUps.setPotRoute(Robinhood's Delayed Inbox ${RH_INBOX.slice(0, 6)}…, the game, refunds to, 0.003 ETH fee cap). Needs the game deployed above.`, owner: true,
+    run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setPotRoute(RH_INBOX, need('game', 'Deploy the game (Robinhood, above)'), addrField('puRefund', 'Bridge refunds'), parseEther('0.003'))) },
   { id: 'pu-kinds', chain: 'ethereum', group: 'pu', title: 'Add the five Power-Ups', why: 'Marker, Freeze, Pulse, Blinker, Snare, with their caps. One transaction each; finished ones are skipped.', owner: true,
     check: async (w) => (await c('HamPowerUps', 'powerUps', w.signer).kinds()).length >= 5,
     run: async (w, log) => {
@@ -173,7 +179,7 @@ function drawSummary() {
   const a = S.addr, lines = [];
   if (a.game) lines.push(`HAM_CONTRACT_ROBINHOOD=${a.game}`);
   if (a.pfp) lines.push(`HAM_PFP_ADDRESS=${a.pfp}`);
-  if (a.powerUps) lines.push(`HAM_POWERUPS=${a.powerUps}`);
+  if (a.powerUps) lines.push(`HAM_POWERUPS_ADDRESS=${a.powerUps}`);
   const rows = [['Game (Robinhood)', a.game, 'robinhood'], ['HAM Points (Robinhood)', a.points, 'robinhood'], ['Score art (Robinhood)', a.scoreArt, 'robinhood'], ['PFP (Ethereum)', a.pfp, 'ethereum'], ['Power-Ups (Ethereum)', a.powerUps, 'ethereum']];
   $('summary').innerHTML = rows.filter((r) => r[1]).map(([k, v, ch]) => `<div><span>${esc(k)}</span><a href="${explorer(ch)}/address/${esc(v)}" target="_blank" rel="noopener"><code>${esc(v)}</code></a></div>`).join('') || '<p class="note">Nothing deployed from this browser yet.</p>';
   $('envOut').textContent = lines.join('\n') || '(fills in as you deploy)';
@@ -188,6 +194,7 @@ for (const [which, btn, status] of [['robinhood', 'rhConnect', 'rhWallet'], ['et
       const w = await connect(which);
       say(`Connected: ${short(w.account)} on ${which === 'robinhood' ? RH.name : 'Ethereum'}`, 'ok');
       if (which === 'robinhood') { if (!field('rhOwner')) $('rhOwner').value = w.account; if (!field('rhTreasury')) $('rhTreasury').value = w.account; }
+      if (which === 'ethereum') for (const id of ['puBuyback', 'puRefund']) if (!field(id)) $(id).value = w.account;
     } catch (e) { say(errText(e), 'bad'); }
     draw();
   });

@@ -22,8 +22,30 @@ pragma solidity 0.8.26;
 /// another chain can't call this one, so each gun's run and kill tally is posted here in batches by an
 /// allowed keeper (the referee's), which knows what each wallet carried when it signed the run.
 ///
+/// Where pack money goes: 10% to the FundingWorks backers (through June 4, 2027, then it goes to the
+/// pot too), 10% to the $PFWA buyback, and 80% to the Robinhood game's pot. Each buy books the three
+/// shares; nobody, the owner included, can take them for anything else. Anyone can call `payShares()`
+/// to send the two 10% shares out, and `sendToPot()` to send the pot's share across Robinhood's
+/// bridge (its Delayed Inbox on Ethereum). It lands about 10 minutes later as a call to the game's
+/// `fundToday()`, so it joins whichever day's pot is open when it arrives. The bridge's fee comes out
+/// of the pot's share and is capped by `maxBridgeFee`.
+///
 /// The lineup is data, not code: the owner adds kinds (name, rarity, cap) and uploads each kind's art
 /// and the pack art, then calls `lock()`. Sales open at the lock, after which no kind or art changes.
+/// Robinhood Chain's Delayed Inbox on Ethereum (Arbitrum's), the part used here.
+interface IInbox {
+    function createRetryableTicket(
+        address to,
+        uint256 l2CallValue,
+        uint256 maxSubmissionCost,
+        address excessFeeRefundAddress,
+        address callValueRefundAddress,
+        uint256 gasLimit,
+        uint256 maxFeePerGas,
+        bytes calldata data
+    ) external payable returns (uint256);
+}
+
 contract HamPowerUps {
     string public constant name = "HAM Power-Ups";
     string public constant symbol = "HAMPU";
@@ -45,6 +67,22 @@ contract HamPowerUps {
     }
 
     address public owner;
+
+    // ── where the money goes ──
+    uint256 public constant BPS = 10_000;
+    uint256 public constant BACKERS_BPS = 1000; // 10% to the campaign backers...
+    uint256 public constant BACKERS_END = 20_974 days; // ...for packs bought before 5 June 2027 00:00 UTC
+    uint256 public constant BUYBACK_BPS = 1000; // 10% to the $PFWA buyback
+    uint256 public constant MIN_L2_GAS = 100_000; // gas the pot's bridge call gets on Robinhood, at least
+    address public backers; // where the backers' share is sent
+    address public buyback; // where the buyback share is sent (the vault, once it exists)
+    address public inbox; // Robinhood Chain's Delayed Inbox on Ethereum
+    address public potGame; // HamRobinhood on Robinhood Chain
+    address public potRefund; // a Robinhood address for bridge refunds (unused fee, a ticket nobody redeemed)
+    uint256 public maxBridgeFee = 0.003 ether; // the most one sendToPot may spend on the bridge
+    uint256 public backersOwed; // booked, not sent yet
+    uint256 public buybackOwed;
+    uint256 public potOwed;
     mapping(address => bool) public isGame; // who may report runs: a game on this chain, or the referee's keeper for Robinhood
     bool public locked; // lineup and art frozen for good; sales open
 
@@ -88,6 +126,10 @@ contract HamPowerUps {
     event GameSet(address indexed game, bool allowed);
     event OwnerSet(address owner);
     event Withdrawn(address indexed to, uint256 amount);
+    event PayeesSet(address backers, address buyback);
+    event PotRouteSet(address inbox, address game, address refund, uint256 maxBridgeFee);
+    event SharePaid(address indexed to, uint256 amount, bool backersShare);
+    event SentToPot(uint256 indexed ticket, uint256 toPot, uint256 bridgeFee);
 
     error NotOwner();
     error NotGame();
@@ -108,6 +150,9 @@ contract HamPowerUps {
     error BadArt();
     error TransferFailed();
     error Reentrancy();
+    error NoRoute();
+    error BadBridgeFee();
+    error TooLittle();
 
     modifier onlyOwner() {
         if (msg.sender != owner) revert NotOwner();
@@ -168,7 +213,17 @@ contract HamPowerUps {
             emit Transfer(address(0), msg.sender, tokenId);
         }
         _balance[msg.sender] += count;
+        _book(cost);
         if (msg.value > cost) _send(msg.sender, msg.value - cost);
+    }
+
+    /// Book a sale's money into the three shares.
+    function _book(uint256 cost) internal {
+        uint256 toBackers = block.timestamp < BACKERS_END ? cost * BACKERS_BPS / BPS : 0;
+        uint256 toBuyback = cost * BUYBACK_BPS / BPS;
+        backersOwed += toBackers;
+        buybackOwed += toBuyback;
+        potOwed += cost - toBackers - toBuyback;
     }
 
     /// @notice Strip a pack you hold and see which gun is inside. Works from the block after you
@@ -366,11 +421,69 @@ contract HamPowerUps {
         emit OwnerSet(to);
     }
 
+    /// @notice Send ETH that isn't anyone's share (sent here by mistake) somewhere. Pack money can't
+    /// leave this way: it is booked to the backers, the buyback and the pot.
     function withdraw(address to) external onlyOwner nonReentrant {
         if (to == address(0)) revert ZeroAddress();
-        uint256 amount = address(this).balance;
+        uint256 amount = address(this).balance - backersOwed - buybackOwed - potOwed;
         _send(to, amount);
         emit Withdrawn(to, amount);
+    }
+
+    // ── paying the shares out ───────────────────────────────────────────────────
+    function setPayees(address backers_, address buyback_) external onlyOwner {
+        backers = backers_;
+        buyback = buyback_;
+        emit PayeesSet(backers_, buyback_);
+    }
+
+    /// @notice Where the pot's share goes: Robinhood's Delayed Inbox here on Ethereum, the game on
+    /// Robinhood Chain, a Robinhood address for bridge refunds, and the most one send may pay the bridge.
+    function setPotRoute(address inbox_, address game_, address refund_, uint256 maxBridgeFee_) external onlyOwner {
+        if (inbox_ == address(0) || game_ == address(0) || refund_ == address(0)) revert ZeroAddress();
+        inbox = inbox_;
+        potGame = game_;
+        potRefund = refund_;
+        maxBridgeFee = maxBridgeFee_;
+        emit PotRouteSet(inbox_, game_, refund_, maxBridgeFee_);
+    }
+
+    /// @notice Send the backers' and the buyback's shares to their addresses. Anyone can call it. A share
+    /// whose address isn't set yet, or won't take ETH, stays booked for the next call.
+    function payShares() external nonReentrant {
+        backersOwed = _payShare(backers, backersOwed, true);
+        buybackOwed = _payShare(buyback, buybackOwed, false);
+    }
+
+    function _payShare(address to, uint256 amount, bool backersShare) internal returns (uint256 left) {
+        if (to == address(0) || amount == 0) return amount;
+        (bool ok,) = to.call{value: amount}("");
+        if (!ok) return amount;
+        emit SharePaid(to, amount, backersShare);
+        return 0;
+    }
+
+    /// @notice Send the pot's share to the Robinhood game through Robinhood's bridge. Anyone can call it;
+    /// the fee comes out of the share. The three fee figures are the bridge's usual ones (estimate them
+    /// as for any Arbitrum retryable ticket): together they may not pass `maxBridgeFee` or half the
+    /// share. If the ticket doesn't run on its own (gas spiked), anyone can redeem it on Robinhood
+    /// within 7 days; after that its ETH goes to `potRefund`.
+    function sendToPot(uint256 maxSubmissionCost, uint256 gasLimit, uint256 maxFeePerGas)
+        external
+        nonReentrant
+        returns (uint256 ticket)
+    {
+        if (inbox == address(0)) revert NoRoute();
+        uint256 amount = potOwed;
+        uint256 fee = maxSubmissionCost + gasLimit * maxFeePerGas;
+        if (gasLimit < MIN_L2_GAS || fee > maxBridgeFee) revert BadBridgeFee();
+        if (amount < fee * 2) revert TooLittle();
+        potOwed = 0;
+        ticket = IInbox(inbox).createRetryableTicket{value: amount}(
+            potGame, amount - fee, maxSubmissionCost, potRefund, potRefund, gasLimit, maxFeePerGas,
+            abi.encodeWithSignature("fundToday()")
+        );
+        emit SentToPot(ticket, amount - fee, fee);
     }
 
     function _send(address to, uint256 amount) internal {
