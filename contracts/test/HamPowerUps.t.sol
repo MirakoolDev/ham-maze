@@ -510,6 +510,10 @@ contract MockInbox {
     address public to;
     address public refund;
 
+    function calculateRetryableSubmissionFee(uint256, uint256) external pure returns (uint256) {
+        return 0.00001 ether;
+    }
+
     function createRetryableTicket(
         address to_, uint256 l2CallValue, uint256 maxSubmissionCost, address excessFeeRefundAddress, address,
         uint256 gasLimit, uint256 maxFeePerGas, bytes calldata data

@@ -57,6 +57,7 @@ const sent = async (txp) => { const tx = await txp; await tx.wait(); return { ha
 const part = (i) => '0x' + A.pfpTraits.table.slice(2 + i * 12288, 2 + (i + 1) * 12288); // 6,144 bytes each
 
 // Robinhood Chain's Delayed Inbox on Ethereum (docs.robinhood.com/chain/protocol-contracts; its bridge's rollup reports chain 4663)
+const JORDY = '0xf706241cEcAA7358635503950553EF036796e9DC'; // Jordy in HAM, live since 2026-12-03
 const RH_INBOX = '0x1A07cc4BD17E0118BdB54D70990D2158AbAD7a2D';
 const STEPS = [
   // Robinhood Chain: the game
@@ -101,6 +102,17 @@ const STEPS = [
   { id: 'pfp-base', chain: 'ethereum', group: 'pfp', title: 'Set the metadata folder', why: 'ipfs://<metadata CID>/ — a revealed polaroid is <CID>/<row>.json.', owner: true,
     run: async (w) => { const u = field('pfpBase'); if (!/^(ipfs|https):\/\/.+\/$/.test(u)) throw new Error('Paste the metadata folder URI, ending in a slash.'); return sent(c('HamPfp', 'pfp', w.signer).setBaseURI(u)); } },
 
+  // Ethereum: the Jordy in HAM mint money into the pot
+  { id: 'fd-deploy', chain: 'ethereum', group: 'fd', title: 'Deploy the pot feeder (HamPotFeeder)', why: 'Takes the mint payout and splits it: 10% backers, 10% buyback, 80% to the Robinhood pot.',
+    run: async (w) => { const r = await deployIt('HamPotFeeder', w.signer, [w.account]); S.addr.feeder = r.address; return r; } },
+  { id: 'fd-payees', chain: 'ethereum', group: 'fd', title: 'Set where the two 10% shares go', why: 'HamPotFeeder.setPayees(backers, buyback)', owner: true,
+    run: async (w) => { need('feeder', 'Deploy the pot feeder'); return sent(c('HamPotFeeder', 'feeder', w.signer).setPayees(addrField('fdBackers', 'Backers'), addrField('fdBuyback', 'Buyback'))); } },
+  { id: 'fd-route', chain: 'ethereum', group: 'fd', title: 'Send the 80% to the Robinhood game', why: `HamPotFeeder.setPotRoute(Robinhood's Delayed Inbox ${RH_INBOX.slice(0, 6)}…, the game, refunds to, 0.003 ETH fee cap). Needs the game deployed in section 1.`, owner: true,
+    run: async (w) => { need('feeder', 'Deploy the pot feeder'); return sent(c('HamPotFeeder', 'feeder', w.signer).setPotRoute(RH_INBOX, need('game', 'Deploy the game (section 1)'), addrField('fdRefund', 'Bridge refunds'), parseEther('0.003'))); } },
+  { id: 'fd-payout', chain: 'ethereum', group: 'fd', title: 'Pay the Jordy mint into the feeder', why: 'HamPfp.updateCreatorPayoutAddress(SeaDrop, feeder): from the next mint on, the money goes to the feeder instead of your wallet. (The same as changing the payout address in OpenSea Studio.)', owner: true,
+    check: async (w) => { if (!S.addr.feeder) return false; const sd = new Contract(SEADROP, ['function getCreatorPayoutAddress(address) view returns (address)'], w.signer); return getAddress(await sd.getCreatorPayoutAddress(S.addr.pfp || JORDY)) === getAddress(S.addr.feeder); },
+    run: async (w) => { const feeder = need('feeder', 'Deploy the pot feeder'); S.addr.pfp ||= JORDY; return sent(c('HamPfp', 'pfp', w.signer).updateCreatorPayoutAddress(SEADROP, feeder)); } },
+
   // Ethereum: the Power-Ups
   { id: 'pu-deploy', chain: 'ethereum', group: 'pu', title: 'Deploy the Power-Ups (HamPowerUps)', why: 'Power-Up guns, sold in sealed packs.',
     run: async (w) => { const r = await deployIt('HamPowerUps', w.signer, [w.account]); S.addr.powerUps = r.address; S.art = 0; return r; } },
@@ -135,7 +147,7 @@ const STEPS = [
 // ── drawing ─────────────────────────────────────────────────────────────────
 const explorer = (chain) => (chain === 'robinhood' ? RH.explorer : ETH.explorer);
 function draw() {
-  for (const g of ['rh', 'pfp', 'pu']) {
+  for (const g of ['rh', 'pfp', 'fd', 'pu']) {
     const box = $('steps-' + g); box.innerHTML = '';
     const list = STEPS.filter((s) => s.group === g);
     const next = list.find((s) => !S.done[s.id]);
@@ -179,6 +191,7 @@ function drawSummary() {
   const a = S.addr, lines = [];
   if (a.game) lines.push(`HAM_CONTRACT_ROBINHOOD=${a.game}`);
   if (a.pfp) lines.push(`HAM_PFP_ADDRESS=${a.pfp}`);
+  if (a.feeder) lines.push(`HAM_FEEDER_ADDRESS=${a.feeder}`);
   if (a.powerUps) lines.push(`HAM_POWERUPS_ADDRESS=${a.powerUps}`);
   const rows = [['Game (Robinhood)', a.game, 'robinhood'], ['HAM Points (Robinhood)', a.points, 'robinhood'], ['Score art (Robinhood)', a.scoreArt, 'robinhood'], ['PFP (Ethereum)', a.pfp, 'ethereum'], ['Power-Ups (Ethereum)', a.powerUps, 'ethereum']];
   $('summary').innerHTML = rows.filter((r) => r[1]).map(([k, v, ch]) => `<div><span>${esc(k)}</span><a href="${explorer(ch)}/address/${esc(v)}" target="_blank" rel="noopener"><code>${esc(v)}</code></a></div>`).join('') || '<p class="note">Nothing deployed from this browser yet.</p>';
@@ -194,7 +207,7 @@ for (const [which, btn, status] of [['robinhood', 'rhConnect', 'rhWallet'], ['et
       const w = await connect(which);
       say(`Connected: ${short(w.account)} on ${which === 'robinhood' ? RH.name : 'Ethereum'}`, 'ok');
       if (which === 'robinhood') { if (!field('rhOwner')) $('rhOwner').value = w.account; if (!field('rhTreasury')) $('rhTreasury').value = w.account; }
-      if (which === 'ethereum') for (const id of ['puBuyback', 'puRefund']) if (!field(id)) $(id).value = w.account;
+      if (which === 'ethereum') for (const id of ['puBuyback', 'puRefund', 'fdBuyback', 'fdRefund']) if (!field(id)) $(id).value = w.account;
     } catch (e) { say(errText(e), 'bad'); }
     draw();
   });

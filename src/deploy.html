@@ -97,6 +97,19 @@
   </div>
 
   <div class="card">
+    <h2>2b · Ethereum: Jordy mint money into the pot</h2>
+    <p class="note">Deploy the Robinhood game (section 1) first: the feeder sends to it. Mints that come in before the route is set wait in the feeder.</p>
+    <label for="fdBackers">Backers (gets 10% through June 4, 2027; the FundingWorks payout address)</label>
+    <input id="fdBackers" placeholder="0x…">
+    <label for="fdBuyback">Buyback (gets 10%; the treasury until the $PFWA vault exists)</label>
+    <input id="fdBuyback" placeholder="0x…">
+    <label for="fdRefund">Bridge refunds (a wallet you control; unused bridge fees come back to it on Robinhood)</label>
+    <input id="fdRefund" placeholder="0x…">
+    <ol class="steps" id="steps-fd"></ol>
+    <p class="note">Then set <code>HAM_FEEDER_ADDRESS</code> in Vercel. A daily job (00:05 UTC) pays the shares and sends the pot's share across.</p>
+  </div>
+
+  <div class="card">
     <h2>3 · Ethereum: the Power-Ups</h2>
     <label for="puKeeper">Keeper (posts run tallies from Robinhood; the referee wallet)</label>
     <input id="puKeeper" value="0x5a65548B00b2014147B4f6B508aE4fB52FF7Eab8">
