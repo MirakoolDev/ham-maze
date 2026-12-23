@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { keccak256, hexlify } from 'ethers';
 
 const out = {};
-for (const name of ['HamRobinhood', 'HamPoints', 'HamScoreArt', 'HamPfp', 'HamPowerUps', 'HamPotFeeder']) {
+for (const name of ['HamRobinhood', 'HamPoints', 'HamScoreArt', 'HamPfp', 'HamPowerUps', 'HamPotFeeder', 'HamBackers']) {
   const j = JSON.parse(fs.readFileSync(`contracts/out/${name}.sol/${name}.json`, 'utf8'));
   if (Object.keys(j.bytecode.linkReferences || {}).length) throw new Error(`${name} needs linked libraries`);
   out[name] = { abi: j.abi, bytecode: j.bytecode.object };

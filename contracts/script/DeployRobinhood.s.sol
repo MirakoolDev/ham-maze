@@ -13,7 +13,7 @@ import {HamPoints} from "../src/HamPoints.sol";
 /// Env: HAM_OWNER (must be the broadcasting account, so it can wire things up), HAM_REFEREE,
 /// HAM_TREASURY, HAM_ENTRY_FEE (wei, default 0.0003 ether)
 ///
-/// Afterwards, from the owner: setBackers(<the FundingWorks payout address>), then the Score art
+/// Afterwards, from the owner: setBackers(<HamBackers on Robinhood>), then the Score art
 /// (script/DeployArt.s.sol). The PFP, the backer pass and the Power-Ups are on Ethereum
 /// (script/DeployEthereum.s.sol); this contract never reads them, the referee does. Lock HamPoints' minters (lockMinters) once no other game will mint.
 contract DeployRobinhood is Script {

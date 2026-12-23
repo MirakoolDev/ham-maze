@@ -75,6 +75,26 @@
   .note { margin: 40px 0 0; color: var(--muted); max-width: 58ch; }
   .note a { color: var(--ink); }
 
+  /* the backers' 10%: what each pass has earned, and a button to send your own share now */
+  .share { margin-top: 72px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 28px; }
+  .share h2 { font: 900 clamp(28px, 4.4vw, 40px)/1.02 var(--heading); color: var(--cream); margin: 0 0 12px; text-wrap: balance; }
+  .share > p { color: var(--muted); margin: 0; max-width: 58ch; }
+  .figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0 0; }
+  .fig { background: var(--surface-2); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .fig span { display: block; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+  .fig b { display: block; font: 900 26px/1.2 var(--heading); color: var(--cream); margin-top: 6px; overflow-wrap: anywhere; }
+  .fig b small { font: 600 13px/1 var(--display); color: var(--muted); margin-left: 4px; }
+  @media (max-width: 560px) { .figs { grid-template-columns: 1fr; } .share { padding: 22px 18px; } }
+  .mine { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .mine .msg { color: var(--muted); flex: 1 1 260px; min-width: 0; }
+  .mine .msg b { color: var(--ink); }
+  button.btn { cursor: pointer; }
+  button.btn[disabled] { opacity: 0.45; cursor: default; }
+  .btn.quiet { background: transparent; color: var(--ink); border-color: var(--line); box-shadow: none; }
+  .btn.quiet:hover { background: var(--surface-2); border-color: var(--line); }
+  .status { margin: 12px 0 0; font-size: 14px; color: var(--muted); min-height: 1.6em; overflow-wrap: anywhere; }
+  .status a { color: var(--ink); }
+
   footer { margin-top: 120px; border-top: 1px solid var(--line); padding-block: 40px 64px; }
   footer .wrap { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; color: var(--muted); font-size: 14px; max-width: 1160px; }
   footer a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
@@ -103,6 +123,23 @@
       </table>
     </div>
     <p class="meta"><span id="count"></span><span id="source"></span></p>
+
+    <section class="share" aria-labelledby="shareH">
+      <h2 id="shareH">The backers' 10%.</h2>
+      <p>Until June 4, 2027, every HAM pot and every Jordy in HAM mint sets aside 10% for the backers. It's split evenly between the passes and sent to each pass's holder once a day, so there's nothing you have to do. If you'd rather not wait, send yours now.</p>
+      <div class="figs">
+        <div class="fig"><span>Each pass, so far</span><b id="fEach">–</b></div>
+        <div class="fig"><span>From the game</span><b id="fRh">–</b></div>
+        <div class="fig"><span>From the mint</span><b id="fEth">–</b></div>
+      </div>
+      <div class="mine">
+        <p class="msg" id="mineMsg">Hold a pass? Connect to see what's waiting for you.</p>
+        <button class="btn" id="connect" type="button">Connect wallet</button>
+        <button class="btn" id="sendRh" type="button" hidden>Send mine on Robinhood</button>
+        <button class="btn quiet" id="sendEth" type="button" hidden>Send mine on Ethereum</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+    </section>
 
     <p class="note">Names come from each holder's ENS name. To change how yours appears, message <a href="https://x.com/playHAM3D" target="_blank" rel="noopener">@playHAM3D</a>.</p>
   </div>
@@ -190,14 +227,112 @@
 
   // ENS reverse names, through ethers (checks the name points back at the address).
   async function ensNames(addrs) {
-    await new Promise((ok, no) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js';
-      s.onload = ok; s.onerror = no; document.head.append(s);
-    });
+    await lib();
     const p = new ethers.JsonRpcProvider(RPCS[0], 1, { staticNetwork: true });
     return Promise.all(addrs.map((a) => p.lookupAddress(a).catch(() => null)));
   }
+
+  // ── the backers' 10% (HamBackers, one copy on each chain). Empty until it's deployed; ?beth=…&brh=…&rhrpc=…&ethrpc=… for testing.
+  // test overrides only work on a local copy, so a crafted link can't point the live page at another contract
+  const q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
+  const isAddr = (a) => /^0x[0-9a-fA-F]{40}$/.test(a || '');
+  const DEPLOYED = { rh: '', eth: '' }; // HamBackers on Robinhood and on Ethereum, filled in once deployed (as BACKERS in src/config.js)
+  const CH = {
+    rh: { name: 'Robinhood', addr: isAddr(q.get('brh')) ? q.get('brh') : DEPLOYED.rh, rpc: q.get('rhrpc') || 'https://rpc.mainnet.chain.robinhood.com', id: Number(q.get('rhid') || 4663),
+      explorer: 'https://explorer.chain.robinhood.com', add: { chainName: 'Robinhood Chain', nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 }, rpcUrls: ['https://rpc.mainnet.chain.robinhood.com'], blockExplorerUrls: ['https://explorer.chain.robinhood.com'] } },
+    eth: { name: 'Ethereum', addr: isAddr(q.get('beth')) ? q.get('beth') : DEPLOYED.eth, rpc: q.get('ethrpc') || RPCS[0], id: Number(q.get('ethid') || 1), explorer: 'https://etherscan.io' },
+  };
+  const B_ABI = ['function passInfo() view returns (address[] holders, uint256[] owed, uint256[] paid)', 'function pay(uint256[] ids)'];
+  const fmt = (wei) => { const n = Number(ethers.formatEther(wei)); return n === 0 ? '0' : n < 0.0001 ? '<0.0001' : n.toLocaleString('en', { maximumFractionDigits: 4 }); };
+  const setEth = (el, wei) => { el.textContent = fmt(wei); const u = document.createElement('small'); u.textContent = 'ETH'; el.append(u); };
+  let libP = null;
+  const lib = () => libP || (libP = new Promise((ok, no) => {
+    if (window.ethers) return ok();
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js';
+    s.onload = ok; s.onerror = no; document.head.append(s);
+  }));
+  const info = {}; // chain -> { holders, owed, paid }
+  let me = null;
+
+  async function readShares() {
+    await lib();
+    await Promise.all(Object.entries(CH).map(async ([k, c]) => {
+      if (!c.addr) return;
+      try {
+        const p = new ethers.JsonRpcProvider(c.rpc, c.id, { staticNetwork: true });
+        const r = await new ethers.Contract(c.addr, B_ABI, p).passInfo();
+        info[k] = { holders: r.holders.map((a) => a.toLowerCase()), owed: [...r.owed], paid: [...r.paid] };
+      } catch (e) { info[k] = null; }
+    }));
+    const each = (k) => info[k] ? info[k].owed[0] + info[k].paid[0] : 0n; // every pass earns the same; pass 1's paid+owed is the per-pass total
+    for (const [k, el] of [['rh', 'fRh'], ['eth', 'fEth']]) {
+      if (!CH[k].addr) $(el).textContent = k === 'rh' ? 'From launch' : 'Soon';
+      else if (info[k]) setEth($(el), each(k)); else $(el).textContent = '–';
+    }
+    if (CH.rh.addr || CH.eth.addr) setEth($('fEach'), each('rh') + each('eth')); else $('fEach').textContent = 'Not started';
+    showMine();
+  }
+
+  function showMine() {
+    if (!me) return;
+    const mine = (k) => info[k] ? info[k].holders.map((h, i) => (h === me ? i : -1)).filter((i) => i >= 0) : [];
+    const waiting = (k) => mine(k).reduce((a, i) => a + info[k].owed[i], 0n);
+    const ids = [...new Set([...mine('rh'), ...mine('eth')])].map((i) => '#' + (i + 1));
+    $('connect').hidden = true;
+    if (!ids.length) {
+      $('mineMsg').textContent = (CH.rh.addr || CH.eth.addr) ? 'This wallet doesn\'t hold a backer pass.' : 'Payouts start when the game launches on Robinhood Chain.';
+      $('sendRh').hidden = $('sendEth').hidden = true;
+      return;
+    }
+    const msg = $('mineMsg'); msg.replaceChildren('Pass ' + ids.join(', ') + ': ');
+    const b = document.createElement('b'); b.textContent = fmt(waiting('rh') + waiting('eth')) + ' ETH'; msg.append(b, ' waiting.');
+    $('sendRh').hidden = !(waiting('rh') > 0n); $('sendEth').hidden = !(waiting('eth') > 0n);
+    $('sendRh').dataset.ids = mine('rh').map((i) => i + 1).join(','); $('sendEth').dataset.ids = mine('eth').map((i) => i + 1).join(',');
+  }
+
+  async function connect() {
+    if (!window.ethereum) { $('status').textContent = 'No wallet found in this browser. Open this page in your wallet app\'s browser.'; return; }
+    try {
+      await lib();
+      const [a] = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      me = (a || '').toLowerCase();
+      $('status').textContent = '';
+      showMine();
+    } catch (e) { $('status').textContent = 'Not connected.'; }
+  }
+
+  async function sendMine(k) {
+    const c = CH[k], btn = $(k === 'rh' ? 'sendRh' : 'sendEth');
+    const ids = (btn.dataset.ids || '').split(',').filter(Boolean).map(Number);
+    if (!ids.length) return;
+    btn.disabled = true;
+    try {
+      const hex = '0x' + c.id.toString(16);
+      try { await window.ethereum.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: hex }] }); }
+      catch (e) {
+        if (e && e.code === 4902 && c.add) await window.ethereum.request({ method: 'wallet_addEthereumChain', params: [{ chainId: hex, ...c.add }] });
+        else throw e;
+      }
+      $('status').textContent = 'Confirm in your wallet…';
+      const signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
+      const tx = await new ethers.Contract(c.addr, B_ABI, signer).pay(ids);
+      $('status').textContent = 'Sending…';
+      // watch the chain itself for the receipt: some wallets are slow to report it
+      const r = await new ethers.JsonRpcProvider(c.rpc, c.id, { staticNetwork: true }).waitForTransaction(tx.hash, 1, 180000);
+      if (!r || r.status !== 1) throw new Error('the transaction failed');
+      const s = $('status'); s.replaceChildren('Sent to your wallet on ' + c.name + '. ');
+      const l = document.createElement('a'); l.href = c.explorer + '/tx/' + tx.hash; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'See it ↗'; s.append(l);
+      await readShares();
+    } catch (e) {
+      $('status').textContent = e && (e.code === 4001 || e.code === 'ACTION_REJECTED') ? 'Cancelled.' : 'That didn\'t go through: ' + ((e && (e.shortMessage || e.message)) || 'unknown error').slice(0, 160);
+    } finally { btn.disabled = false; }
+  }
+
+  $('connect').addEventListener('click', connect);
+  $('sendRh').addEventListener('click', () => sendMine('rh'));
+  $('sendEth').addEventListener('click', () => sendMine('eth'));
+  readShares().catch(() => {});
 
   render(SNAPSHOT, false);
   (async () => {

@@ -15,6 +15,10 @@ export const CHAINS = {
   local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', testnet: true, dev: true },
 };
 export const DEFAULT_CHAIN = 'aurora-testnet';
+// The backers' 10%: HamBackers shares it evenly between the FundingWorks backer passes (ids 1..passes), one copy
+// on each chain the money lands on. `pass` is the FundingWorks pass on Ethereum (it can't be transferred).
+export const BACKERS = { pass: '0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2', passes: 7, ethereum: '', robinhood: '',
+  campaign: 'https://www.funding.works/0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2' };
 // The polaroids (HAM PFP, "Jordy in HAM") live on Ethereum. A holder can develop (reveal) one from the lobby.
 export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', address: '0xf706241cEcAA7358635503950553EF036796e9DC', opensea: 'https://opensea.io/collection/jordy-in-ham',
   // developed polaroids: tokenURI ends in <row>.json, and the image is <row as 4 digits>.png in this folder

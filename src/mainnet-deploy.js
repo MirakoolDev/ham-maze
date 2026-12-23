@@ -2,8 +2,8 @@
 // Robinhood Chain gets the game (HamRobinhood, HAM Points, the Score art); Ethereum gets the PFP and the
 // Power-Ups. Each step remembers what it did in this browser (addresses and transactions), so you can stop
 // and come back, and a step that already happened on chain is skipped. No key ever touches this page.
-import { BrowserProvider, Contract, ContractFactory, parseEther, isAddress, getAddress, toUtf8Bytes } from 'ethers';
-import { CHAINS } from './config.js';
+import { BrowserProvider, JsonRpcProvider, Contract, ContractFactory, parseEther, isAddress, getAddress, toUtf8Bytes, ZeroAddress } from 'ethers';
+import { CHAINS, BACKERS } from './config.js';
 import A from './mainnet-artifacts.json';
 import { pickProvider } from './wallet.js';
 
@@ -59,6 +59,14 @@ const part = (i) => '0x' + A.pfpTraits.table.slice(2 + i * 12288, 2 + (i + 1) * 
 // Robinhood Chain's Delayed Inbox on Ethereum (docs.robinhood.com/chain/protocol-contracts; its bridge's rollup reports chain 4663)
 const JORDY = '0xf706241cEcAA7358635503950553EF036796e9DC'; // Jordy in HAM, live since 2026-12-03
 const RH_INBOX = '0x1A07cc4BD17E0118BdB54D70990D2158AbAD7a2D';
+// Who holds each FundingWorks backer pass on Ethereum now (zero for a burned one), read from a public node.
+async function passHolders() {
+  const p = new Contract(BACKERS.pass, ['function ownerOf(uint256) view returns (address)'], new JsonRpcProvider('https://ethereum-rpc.publicnode.com', 1, { staticNetwork: true }));
+  return Promise.all(Array.from({ length: BACKERS.passes }, (_, i) => p.ownerOf(i + 1).then(getAddress, () => ZeroAddress)));
+}
+// The backers' 10% on Ethereum goes to HamBackers there, once deployed (step 2b), unless the field says otherwise.
+const backersEth = (id) => (field(id) ? addrField(id, 'Backers') : need('backersEth', 'Deploy the backers’ payout on Ethereum (2b)'));
+
 const STEPS = [
   // Robinhood Chain: the game
   { id: 'rh-game', chain: 'robinhood', group: 'rh', title: 'Deploy the game (HamRobinhood)', why: 'The daily maze: entry fees, the pot, prizes, Score NFTs, streaks.',
@@ -81,6 +89,19 @@ const STEPS = [
     run: async (w) => { const r = await deployIt('HamScoreArt', w.signer, []); S.addr.scoreArt = r.address; return r; } },
   { id: 'rh-setart', chain: 'robinhood', group: 'rh', title: 'Point the game at the Score art', why: 'HamRobinhood.setScoreArt(art). Lock it later from the admin page, once it looks right on a marketplace.', owner: true,
     run: async (w) => { need('game', 'Deploy the game'); return sent(c('HamRobinhood', 'game', w.signer).setScoreArt(need('scoreArt', 'Deploy the Score art'))); } },
+  { id: 'rh-bk-deploy', chain: 'robinhood', group: 'rh', title: 'Deploy the backers’ payout (HamBackers)', why: `Shares the game's backers 10% evenly between the ${BACKERS.passes} FundingWorks passes and pays each holder.`,
+    run: async (w) => { const r = await deployIt('HamBackers', w.signer, [BACKERS.passes, ZeroAddress, addrField('rhOwner', 'Owner')]); S.addr.backersRh = r.address; return r; } },
+  { id: 'rh-bk-keeper', chain: 'robinhood', group: 'rh', title: 'Let the referee keep the pass holders up to date', why: 'HamBackers.setKeeper(referee): Robinhood can’t read Ethereum, so the daily job copies a pass’s new holder over if one is burned and reminted.', owner: true,
+    run: async (w) => sent(c('HamBackers', 'backersRh', w.signer).setKeeper(addrField('rhReferee', 'Referee'))) },
+  { id: 'rh-bk-holders', chain: 'robinhood', group: 'rh', title: 'Copy the pass holders over from Ethereum', why: 'HamBackers.setHolders(1…7, today’s holders, read from Ethereum just now).', owner: true,
+    run: async (w, log) => {
+      need('backersRh', 'Deploy the backers’ payout'); log('Reading the passes on Ethereum…');
+      const hs = await passHolders(); log('Confirm in your wallet…');
+      return sent(c('HamBackers', 'backersRh', w.signer).setHolders(hs.map((_, i) => i + 1), hs));
+    } },
+  { id: 'rh-bk-set', chain: 'robinhood', group: 'rh', title: 'Send the game’s backers 10% to it', why: 'HamRobinhood.setBackers(HamBackers)', owner: true,
+    check: async (w) => !!S.addr.backersRh && getAddress(await c('HamRobinhood', 'game', w.signer).backers()) === getAddress(S.addr.backersRh),
+    run: async (w) => { need('game', 'Deploy the game'); return sent(c('HamRobinhood', 'game', w.signer).setBackers(need('backersRh', 'Deploy the backers’ payout'))); } },
 
   // Ethereum: the PFP
   { id: 'pfp-deploy', chain: 'ethereum', group: 'pfp', title: 'Deploy the PFP (Jordy in HAM)', why: `HamPfp on OpenSea's SeaDrop, trait table hash ${A.pfpTraits.hash.slice(0, 10)}…`,
@@ -103,10 +124,12 @@ const STEPS = [
     run: async (w) => { const u = field('pfpBase'); if (!/^(ipfs|https):\/\/.+\/$/.test(u)) throw new Error('Paste the metadata folder URI, ending in a slash.'); return sent(c('HamPfp', 'pfp', w.signer).setBaseURI(u)); } },
 
   // Ethereum: the Jordy in HAM mint money into the pot
+  { id: 'fd-backers', chain: 'ethereum', group: 'fd', title: 'Deploy the backers’ payout (HamBackers)', why: `Shares the backers' 10% of Ethereum money evenly between the ${BACKERS.passes} passes; reads each pass's holder live.`,
+    run: async (w) => { const r = await deployIt('HamBackers', w.signer, [BACKERS.passes, BACKERS.pass, w.account]); S.addr.backersEth = r.address; return r; } },
   { id: 'fd-deploy', chain: 'ethereum', group: 'fd', title: 'Deploy the pot feeder (HamPotFeeder)', why: 'Takes the mint payout and splits it: 10% backers, 10% buyback, 80% to the Robinhood pot.',
     run: async (w) => { const r = await deployIt('HamPotFeeder', w.signer, [w.account]); S.addr.feeder = r.address; return r; } },
   { id: 'fd-payees', chain: 'ethereum', group: 'fd', title: 'Set where the two 10% shares go', why: 'HamPotFeeder.setPayees(backers, buyback)', owner: true,
-    run: async (w) => { need('feeder', 'Deploy the pot feeder'); return sent(c('HamPotFeeder', 'feeder', w.signer).setPayees(addrField('fdBackers', 'Backers'), addrField('fdBuyback', 'Buyback'))); } },
+    run: async (w) => { need('feeder', 'Deploy the pot feeder'); return sent(c('HamPotFeeder', 'feeder', w.signer).setPayees(backersEth('fdBackers'), addrField('fdBuyback', 'Buyback'))); } },
   { id: 'fd-route', chain: 'ethereum', group: 'fd', title: 'Send the 80% to the Robinhood game', why: `HamPotFeeder.setPotRoute(Robinhood's Delayed Inbox ${RH_INBOX.slice(0, 6)}…, the game, refunds to, 0.003 ETH fee cap). Needs the game deployed in section 1.`, owner: true,
     run: async (w) => { need('feeder', 'Deploy the pot feeder'); return sent(c('HamPotFeeder', 'feeder', w.signer).setPotRoute(RH_INBOX, need('game', 'Deploy the game (section 1)'), addrField('fdRefund', 'Bridge refunds'), parseEther('0.003'))); } },
   { id: 'fd-payout', chain: 'ethereum', group: 'fd', title: 'Pay the Jordy mint into the feeder', why: 'HamPfp.updateCreatorPayoutAddress(SeaDrop, feeder): from the next mint on, the money goes to the feeder instead of your wallet. (The same as changing the payout address in OpenSea Studio.)', owner: true,
@@ -119,7 +142,7 @@ const STEPS = [
   { id: 'pu-keeper', chain: 'ethereum', group: 'pu', title: 'Let the referee post run tallies', why: 'HamPowerUps.setGame(keeper, true): the keeper posts each gun’s runs and kills from Robinhood.', owner: true,
     run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setGame(addrField('puKeeper', 'Keeper'), true)) },
   { id: 'pu-payees', chain: 'ethereum', group: 'pu', title: 'Set where the two 10% shares go', why: 'HamPowerUps.setPayees(backers, buyback): 10% of pack money to the backers (through June 4, 2027), 10% to the $PFWA buyback.', owner: true,
-    run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setPayees(addrField('puBackers', 'Backers'), addrField('puBuyback', 'Buyback'))) },
+    run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setPayees(backersEth('puBackers'), addrField('puBuyback', 'Buyback'))) },
   { id: 'pu-route', chain: 'ethereum', group: 'pu', title: 'Send the 80% pot share to the Robinhood game', why: `HamPowerUps.setPotRoute(Robinhood's Delayed Inbox ${RH_INBOX.slice(0, 6)}…, the game, refunds to, 0.003 ETH fee cap). Needs the game deployed above.`, owner: true,
     run: async (w) => sent(c('HamPowerUps', 'powerUps', w.signer).setPotRoute(RH_INBOX, need('game', 'Deploy the game (Robinhood, above)'), addrField('puRefund', 'Bridge refunds'), parseEther('0.003'))) },
   { id: 'pu-kinds', chain: 'ethereum', group: 'pu', title: 'Add the five Power-Ups', why: 'Marker, Freeze, Pulse, Blinker, Snare, with their caps. One transaction each; finished ones are skipped.', owner: true,
@@ -193,7 +216,9 @@ function drawSummary() {
   if (a.pfp) lines.push(`HAM_PFP_ADDRESS=${a.pfp}`);
   if (a.feeder) lines.push(`HAM_FEEDER_ADDRESS=${a.feeder}`);
   if (a.powerUps) lines.push(`HAM_POWERUPS_ADDRESS=${a.powerUps}`);
-  const rows = [['Game (Robinhood)', a.game, 'robinhood'], ['HAM Points (Robinhood)', a.points, 'robinhood'], ['Score art (Robinhood)', a.scoreArt, 'robinhood'], ['PFP (Ethereum)', a.pfp, 'ethereum'], ['Power-Ups (Ethereum)', a.powerUps, 'ethereum']];
+  if (a.backersRh) lines.push(`HAM_BACKERS_ROBINHOOD=${a.backersRh}`);
+  if (a.backersEth) lines.push(`HAM_BACKERS_ETHEREUM=${a.backersEth}`);
+  const rows = [['Game (Robinhood)', a.game, 'robinhood'], ['HAM Points (Robinhood)', a.points, 'robinhood'], ['Score art (Robinhood)', a.scoreArt, 'robinhood'], ['Backers payout (Robinhood)', a.backersRh, 'robinhood'], ['Backers payout (Ethereum)', a.backersEth, 'ethereum'], ['Pot feeder (Ethereum)', a.feeder, 'ethereum'], ['PFP (Ethereum)', a.pfp, 'ethereum'], ['Power-Ups (Ethereum)', a.powerUps, 'ethereum']];
   $('summary').innerHTML = rows.filter((r) => r[1]).map(([k, v, ch]) => `<div><span>${esc(k)}</span><a href="${explorer(ch)}/address/${esc(v)}" target="_blank" rel="noopener"><code>${esc(v)}</code></a></div>`).join('') || '<p class="note">Nothing deployed from this browser yet.</p>';
   $('envOut').textContent = lines.join('\n') || '(fills in as you deploy)';
 }

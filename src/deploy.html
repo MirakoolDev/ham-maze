@@ -72,7 +72,7 @@
     <input id="rhOwner" placeholder="0x… (fills in when you connect)">
     <label for="rhReferee">Referee (the server's signing wallet)</label>
     <input id="rhReferee" value="0x5a65548B00b2014147B4f6B508aE4fB52FF7Eab8">
-    <label for="rhTreasury">Treasury (the $PFWA buyback share; also takes the backers' 10% until you set a backers splitter in admin)</label>
+    <label for="rhTreasury">Treasury (the $PFWA buyback share; it also holds the backers' 10% until step 11 points that at HamBackers)</label>
     <input id="rhTreasury" placeholder="0x…">
     <label for="rhFee">Entry fee (ETH)</label>
     <input id="rhFee" value="0.0003">
@@ -99,7 +99,7 @@
   <div class="card">
     <h2>2b · Ethereum: Jordy mint money into the pot</h2>
     <p class="note">Deploy the Robinhood game (section 1) first: the feeder sends to it. Mints that come in before the route is set wait in the feeder.</p>
-    <label for="fdBackers">Backers (gets 10% through June 4, 2027; the FundingWorks payout address)</label>
+    <label for="fdBackers">Backers (gets 10% through June 4, 2027). Leave empty to use the HamBackers from step 1</label>
     <input id="fdBackers" placeholder="0x…">
     <label for="fdBuyback">Buyback (gets 10%; the treasury until the $PFWA vault exists)</label>
     <input id="fdBuyback" placeholder="0x…">
@@ -113,7 +113,7 @@
     <h2>3 · Ethereum: the Power-Ups</h2>
     <label for="puKeeper">Keeper (posts run tallies from Robinhood; the referee wallet)</label>
     <input id="puKeeper" value="0x5a65548B00b2014147B4f6B508aE4fB52FF7Eab8">
-    <label for="puBackers">Backers (gets 10% of pack money through June 4, 2027; the FundingWorks payout address)</label>
+    <label for="puBackers">Backers (gets 10% of pack money through June 4, 2027). Leave empty to use the HamBackers from 2b</label>
     <input id="puBackers" placeholder="0x…">
     <label for="puBuyback">Buyback (gets 10%; the treasury until the $PFWA vault exists)</label>
     <input id="puBuyback" placeholder="0x…">
