@@ -2,33 +2,39 @@
 
 A first-person maze shooter for the browser. One maze a day, the same for everyone: find the orange monolith, get past the sentries, and score as many points as you can. Pay a small fee in ETH to play for the day's pot; the top three runs split it.
 
-**Play it:** https://ham-maze.vercel.app
+**Play it:** https://ham3d.fun
 
 Music by **Rere Aiyemomi**.
 
-## Built on NEAR (Aurora)
+## Live on Robinhood Chain
 
-HAM's on-chain game runs on **Aurora**, the Ethereum-compatible chain that runs as a smart contract on NEAR. Every paid entry, every recorded score and the daily payout are Aurora transactions settled by NEAR validators.
+HAM runs on **Robinhood Chain** (chain 4663). It went live there on 23 December 2026.
 
-**Contracts, live on Aurora Testnet, source verified on the explorer:**
-
-| Contract | Address | Explorer |
+| Contract | Address | What it does |
 | --- | --- | --- |
-| `HamDailyRun` | `0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869` | [View](https://explorer.testnet.aurora.dev/address/0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869) |
-| `HamPowerUp` | `0xe28b8E86028dED8D25b6B3800027032da37922a1` | [View](https://explorer.testnet.aurora.dev/address/0xe28b8E86028dED8D25b6B3800027032da37922a1) |
+| `HamRobinhood` | [`0xC2A22223AE0baC801FF36227f6Cf35D433b72545`](https://explorer.chain.robinhood.com/address/0xC2A22223AE0baC801FF36227f6Cf35D433b72545) | The daily maze: entry fees, the pot, prizes, the "ham3d.fun Results" Score NFTs (HAMRESULTS), streaks |
+| `HamPoints` | [`0x933Ad45E620D7145a156de08DDdbF418B655ab79`](https://explorer.chain.robinhood.com/address/0x933Ad45E620D7145a156de08DDdbF418B655ab79) | HAM Points (HAMP), minted after each run and not transferable |
+| `HamScoreArt` | [`0xfbFd1aAE9aA79a55328A426d91F97374250AC637`](https://explorer.chain.robinhood.com/address/0xfbFd1aAE9aA79a55328A426d91F97374250AC637) | Draws each Score NFT on chain |
+| `HamBackers` | [`0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f`](https://explorer.chain.robinhood.com/address/0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f) | Shares the backers' 10% of every pot evenly between the 7 FundingWorks passes, through 4 June 2027 |
+
+On Ethereum: the HAM PFP "Jordy in HAM" (`0xf706241cEcAA7358635503950553EF036796e9DC`) and the FundingWorks backer pass (`0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2`). The Jordy mint money will flow into the pot through `HamPotFeeder`, and a second `HamBackers` on Ethereum will pay the backers' 10% of it. Both are still to be deployed.
 
 | What | Where |
 | --- | --- |
-| Daily pot, entries, scores, payouts | `contracts/src/HamDailyRun.sol`, deployed to Aurora Testnet (chain 1313161555) |
-| Network settings (RPC, explorer, chain switch) | `src/config.js` (`CHAINS`) |
-| Wallet: pay to enter, submit a signed score | `src/chain.js` |
+| The daily game (Robinhood) | `contracts/src/HamRobinhood.sol` |
+| Backers' payout | `contracts/src/HamBackers.sol`, paid daily by `api/backers.js`, claimable on `/backers` |
+| Jordy mint money into the pot | `contracts/src/HamPotFeeder.sol`, run daily by `api/pack-money.js` |
+| Network settings (RPC, explorer, addresses) | `src/config.js` (`CHAINS`, `BACKERS`) |
+| Wallet: pay, play, submit a signed score | `src/chain.js` |
 | Referee that checks a run and signs its points | `api/referee.js` (Vercel function) |
+| Daily settle | `api/settle.js` (Vercel cron) |
 | Shared points formula and cheat checks | `src/score.js` |
 | Owner settings page | `/admin` (`src/admin.js`) |
-| Deploy sandbox: connect your own wallet and sign | `/deploy` (`src/deploy.js`) |
-| NFT power-up, a free-mint booster | `contracts/src/HamPowerUp.sol` |
+| Deploy page: connect your own wallet and sign | `/deploy` (`src/mainnet-deploy.js`) |
 
-**Other chains (disclosure).** The same contract is set up to also run on Robinhood Chain (chain 4663), with a switch in the game and admin page. That deployment is part of the wider project and is not part of this NEAR hackathon entry. Only the Aurora/NEAR integration above is submitted for judging.
+### Earlier: Aurora (NEAR hackathon)
+
+HAM was first built for a NEAR hackathon on **Aurora**. The hackathon version, `HamDailyRun` and `HamPowerUp`, is still live on Aurora Testnet ([`0xa05A…1869`](https://explorer.testnet.aurora.dev/address/0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869), [`0xe28b…22a1`](https://explorer.testnet.aurora.dev/address/0xe28b8E86028dED8D25b6B3800027032da37922a1)). You can still pick it with `?chain=aurora-testnet`. The sections below about `HamDailyRun` describe that version.
 
 ### How a paid run works
 

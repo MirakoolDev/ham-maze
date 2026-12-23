@@ -10,14 +10,14 @@
 export const CHAINS = {
   'aurora-testnet': { id: 1313161555, name: 'Aurora Testnet', rpc: 'https://testnet.aurora.dev', explorer: 'https://explorer.testnet.aurora.dev', contract: '0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869', powerup: '0xe28b8E86028dED8D25b6B3800027032da37922a1', testnet: true },
   aurora: { id: 1313161554, name: 'Aurora', rpc: 'https://mainnet.aurora.dev', explorer: 'https://explorer.aurora.dev', contract: '', powerup: '' },
-  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '', powerup: '', flow: 'robinhood' },
+  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood' },
   // a local anvil running HamRobinhood, for testing: ?chain=local&contract=0x... (the referee reads HAM_CONTRACT_LOCAL)
   local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', testnet: true, dev: true },
 };
-export const DEFAULT_CHAIN = 'aurora-testnet';
+export const DEFAULT_CHAIN = 'robinhood';
 // The backers' 10%: HamBackers shares it evenly between the FundingWorks backer passes (ids 1..passes), one copy
 // on each chain the money lands on. `pass` is the FundingWorks pass on Ethereum (it can't be transferred).
-export const BACKERS = { pass: '0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2', passes: 7, ethereum: '', robinhood: '',
+export const BACKERS = { pass: '0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2', passes: 7, ethereum: '', robinhood: '0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f',
   campaign: 'https://www.funding.works/0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2' };
 // The polaroids (HAM PFP, "Jordy in HAM") live on Ethereum. A holder can develop (reveal) one from the lobby.
 export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', address: '0xf706241cEcAA7358635503950553EF036796e9DC', opensea: 'https://opensea.io/collection/jordy-in-ham',
@@ -28,7 +28,8 @@ export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.pu
 function pickChain() {
   let k = null;
   try { k = new URLSearchParams(location.search).get('chain'); } catch {}
-  try { if (k && CHAINS[k]) localStorage.setItem('ham.chain', k); else k = localStorage.getItem('ham.chain'); } catch {}
+  // 'ham.chain2' since the Robinhood launch (23 Dec 2026): a choice remembered from the test build is dropped.
+  try { if (k && CHAINS[k]) localStorage.setItem('ham.chain2', k); else k = localStorage.getItem('ham.chain2'); } catch {}
   return CHAINS[k] ? k : DEFAULT_CHAIN;
 }
 export const CHAIN_KEY = typeof location === 'undefined' ? DEFAULT_CHAIN : pickChain();
