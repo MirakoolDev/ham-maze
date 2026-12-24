@@ -78,15 +78,10 @@
       <section class="m-screen m-title" aria-label="HAM Maze">
         <div class="m-side">
           <div class="m-brand"><i class="m-logo" aria-hidden="true"></i><div><div class="m-word">HAM</div><div class="m-no">Daily maze No. <b data-f="seed">0</b></div><div class="m-streak" hidden></div></div></div>
-          <h2 class="m-how">How to play HAM</h2>
-          <ul class="m-steps">
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Find the monolith to solve today&rsquo;s maze.</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/></svg><span>Sentry machines patrol the corridors. Aim for the eye.</span></li>
-            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v5.5l3.5 2"/></svg><span>Come back tomorrow for a new challenge.</span></li>
-          </ul>
           <div class="m-pot" hidden>
-            <div class="m-pot-row"><span class="m-pot-k">Today&rsquo;s pot</span><select class="m-chain" aria-label="Chain"></select></div>
+            <div class="m-pot-row"><span class="m-pot-k">Today&rsquo;s pot</span><span class="m-pot-net">Robinhood Chain</span></div>
             <b class="m-pot-v">&ndash;</b>
+            <p class="m-pot-in" hidden></p>
             <ol class="m-podium"></ol>
             <p class="m-repeat" hidden></p>
             <a class="m-leaderboard-link" href="/leaderboard.html" target="_blank" rel="noopener">Full leaderboard &rarr;</a>
@@ -101,8 +96,14 @@
             <button class="btn" data-act="settings">Settings</button>
             <button class="btn" data-act="controls">Controls</button>
           </div>
+          <h2 class="m-how">How to play</h2>
+          <ul class="m-steps">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>Find the monolith to solve today&rsquo;s maze.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1.5v5M12 17.5v5M1.5 12h5M17.5 12h5"/></svg><span>Sentry machines patrol the corridors. Aim for the eye.</span></li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 7v5.5l3.5 2"/></svg><span>Come back tomorrow for a new challenge.</span></li>
+          </ul>
           <p class="m-status m-title-status" role="status"></p>
-          <nav class="m-links" aria-label="More about HAM"><a href="/practice" data-practice-link>Practice</a><a href="/" data-pot-link hidden>Play for the pot</a><a href="/story">How it works</a><a href="/leaderboard">HAM Table</a><a href="/nfts">NFTs</a></nav>
+          <nav class="m-links" aria-label="More about HAM"><a href="/practice" data-practice-link hidden>Practice</a><a href="/" data-pot-link hidden>Play for the pot</a><a href="/story">How it works</a><a href="/leaderboard">HAM Table</a><a href="/nfts">NFTs</a></nav>
           <p class="m-note">Move with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, look with the mouse, click to fire, right-click to aim. <kbd>Esc</kbd> pauses.<br>Music by Rere Aiyemomi.</p>
         </div>
       </section>

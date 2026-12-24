@@ -3,7 +3,7 @@
 //   robinhood (HamRobinhood): play first, the referee checks the run, then one playRun call pays the fee (or uses
 //                           a holder's free run), mints the Score NFT and ranks it.
 import { BrowserProvider, JsonRpcProvider, Contract, formatEther, isAddress, getAddress, ZeroAddress } from 'ethers';
-import { CHAIN, CHAIN_KEY, FLOW, PFP } from './config.js';
+import { CHAIN, CHAIN_KEY, FLOW, PFP, FEEDER } from './config.js';
 import { pickProvider } from './wallet.js';
 
 const ABI = [
@@ -130,6 +130,15 @@ export const chain = {
   },
 
   /** Today's pot, run count and podium (read-only, no wallet needed). */
+  /** ETH for the pot waiting in the HamPotFeeder on Ethereum (mint money not bridged yet), as a number. 0 if unknown. */
+  async incoming() {
+    if (FLOW !== 'robinhood' || !FEEDER) return 0;
+    try {
+      const f = new Contract(FEEDER, ['function unsplit() view returns (uint256)', 'function potOwed() view returns (uint256)'], new JsonRpcProvider(PFP.rpc, 1, { staticNetwork: true }));
+      const [un, pot] = await Promise.all([f.unsplit(), f.potOwed()]);
+      return Number(formatEther(pot + un - 2n * (un / 10n)));
+    } catch { return 0; }
+  },
   async today() {
     const k = this.reader();
     const day = Number(await k.currentDay());
@@ -269,10 +278,10 @@ export const chain = {
    */
   async _checkBalance(need = 0n) {
     const have = await this.signer.provider.getBalance(this.account);
-    const GAS_CUSHION = 50000000000000n; // 0.00005 ETH: generous for Aurora's low gas, just a floor check
+    const GAS_CUSHION = 50000000000000n; // 0.00005 ETH: generous for Robinhood's low gas, just a floor check
     if (have < need + GAS_CUSHION) {
       const short = need > 0n ? `${formatEther(need)} ETH plus gas` : 'enough ETH for gas';
-      throw new Error(`Your wallet only has ${formatEther(have)} ETH on ${CHAIN.name}, which isn't enough (needs ${short}).${CHAIN.testnet ? ' Get more from the Aurora faucet: aurora.dev/faucet' : ''}`);
+      throw new Error(`Your wallet only has ${formatEther(have)} ETH on ${CHAIN.name}, which isn't enough (needs ${short}).`);
     }
   },
 

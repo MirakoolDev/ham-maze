@@ -18,7 +18,7 @@ import { createSettings } from './settings.js';
 import { installUiAssets, urls } from './assets.js';
 import { CFG } from './config.js';
 import { setCellSize, CELL } from './world.js';
-import { CHAINS, CHAIN_KEY, setChain, PFP } from './config.js';
+import { PFP } from './config.js';
 import { chain } from './chain.js';
 import { formatEther } from 'ethers';
 import { scoreRun, shortestMetres } from './score.js';
@@ -217,14 +217,12 @@ const errText = (e) => {
   // "missing revert data" / "insufficient funds" / OutOfFund: the wallet has no reason string for this, but
   // it almost always means the connected wallet does not have enough ETH to cover the fee plus gas.
   if (/missing revert data|insufficient funds|outoffund/i.test(raw)) {
-    return `Your wallet doesn't have enough ${chain.info.testnet ? 'testnet ' : ''}ETH for this (the fee plus gas).${chain.info.testnet ? ' Get more from the Aurora faucet: aurora.dev/faucet' : ''}`;
+    return `Your wallet doesn't have enough ETH on ${chain.info.name || 'this chain'} for this (the fee plus gas).`;
   }
   return raw;
 };
 
-const chainSel = $q('.m-chain');
-for (const [k, c] of Object.entries(CHAINS)) if (!c.dev || k === CHAIN_KEY) chainSel.add(new Option(c.name + (c.contract ? '' : ' (soon)'), k, false, k === CHAIN_KEY));
-chainSel.addEventListener('change', () => setChain(chainSel.value));
+$q('.m-pot-net').textContent = chain.info.name || '';
 potBox.hidden = OFFCHAIN;
 if (CFG.practice) {
   // the practice page: same maze, no pot, no wallet
@@ -243,6 +241,7 @@ async function refreshPot() {
       ? t.top.map((p, i) => `<li><span>${i + 1}. ${chain.short(p.who)}</span><span>${p.points.toLocaleString('en-US')} pts</span></li>`).join('')
       : `<li><span>No scores yet today. ${t.entries} run${t.entries === 1 ? '' : 's'} so far.</span></li>`;
     potBtn.textContent = `Play for the pot · ${Number(t.fee)} ETH`;
+    chain.incoming().then((w) => { const el = potBox.querySelector('.m-pot-in'); el.hidden = !(w > 0); if (w > 0) el.textContent = `+${w.toFixed(4)} ETH on its way from the Jordy in HAM mint`; });
     lobbyPot = { pot: `${Number(t.pot).toFixed(4)}<span>ETH</span>`, fee: chain.payAfter() ? `${Number(t.fee)} ETH when you record` : `${Number(t.fee)} ETH entry` };
   } catch { v.textContent = 'Could not reach the chain'; }
   refreshPowerup();

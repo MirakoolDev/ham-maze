@@ -11,7 +11,7 @@ import './mainnet-deploy.js';
 const $ = (id) => document.getElementById(id);
 const say = (el, msg, kind = '') => { el.textContent = msg; el.className = 'status ' + kind; };
 const net = () => CHAINS[$('netSel').value];
-const isMainnet = () => $('netSel').value !== 'aurora-testnet';
+const isMainnet = () => !net().testnet;
 
 let signer = null, account = null;
 

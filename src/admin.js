@@ -1,7 +1,7 @@
 // HAM admin page. Sign in with a wallet (a free signature, checked against the contract's owner), then change the
 // game's settings in four tabs: Today, Maze, Money, Roles. Every write is an owner-only transaction, so the contract
 // is the real gate; the sign-in just keeps the page closed to everyone else.
-// Works with both game contracts: HamDailyRun (Aurora, the free test) and HamRobinhood (the paid game). Cards
+// Works with both game contracts: HamDailyRun (the earlier free test) and HamRobinhood (the paid game). Cards
 // marked data-rh only show for HamRobinhood, data-daily only for HamDailyRun.
 import { BrowserProvider, JsonRpcProvider, Contract, formatEther, parseEther, formatUnits, parseUnits, verifyMessage, isAddress, getAddress, ZeroAddress } from 'ethers';
 import { CHAIN, CHAINS, CHAIN_KEY, setChain, FIELDS, DEFAULTS, FEEDER, PFP } from './config.js';
@@ -304,6 +304,7 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
       case 'boosters': return send(st, 'Point boosters', async (c) => c.setBoosters(await parseBoosters($('boostIn').value)));
       case 'withdraw': return send(st, 'Send the shares', (c) => c.withdrawTreasury());
       case 'feed': return feed(st);
+      case 'bridge': return bridge(st);
       case 'art': return send(st, 'Score art', (c) => c.setScoreArt(addr('artIn')));
       case 'lockArt':
         if (!confirm('Lock the Score art for good? It can never be changed after this.')) return;
@@ -313,7 +314,8 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
 }));
 
 // ── mint money to the pot (HamPotFeeder on Ethereum) ───────────────────────
-const FEEDER_ABI = ['function unsplit() view returns (uint256)', 'function potOwed() view returns (uint256)', 'function backersOwed() view returns (uint256)',
+const FEEDER_ABI = ['function inbox() view returns (address)', 'function maxBridgeFee() view returns (uint256)',
+  'function sendToPot(uint256 maxSubmissionCost, uint256 gasLimit, uint256 maxFeePerGas) returns (uint256)', 'function unsplit() view returns (uint256)', 'function potOwed() view returns (uint256)', 'function backersOwed() view returns (uint256)',
   'function buybackOwed() view returns (uint256)', 'function totalIn() view returns (uint256)', 'function BACKERS_END() view returns (uint256)'];
 const ethRpc = new JsonRpcProvider(PFP.rpc, 1, { staticNetwork: true });
 async function refreshFeeder() {
@@ -327,7 +329,39 @@ async function refreshFeeder() {
     const nb = backersOn ? un / 10n : 0n, nbb = un / 10n;
     $('fPot').innerHTML = eth(pot + un - nb - nbb); $('fBackers').innerHTML = eth(bk + nb); $('fBuyback').innerHTML = eth(bb + nbb);
     $('fTotal').innerHTML = eth(tot + un);
+    bridgeFee(f).then(([s, g, p]) => { $('fFee').textContent = `Bridge fee now about ${Number(formatEther(s + g * p)).toFixed(6)} ETH, plus Ethereum gas`; }).catch(() => {});
   } catch { $('fPot').textContent = 'couldn’t read'; }
+}
+// Same figures as the daily job (api/pack-money.js): [maxSubmissionCost, gasLimit, maxFeePerGas]. Unused gas is refunded.
+async function bridgeFee(f) {
+  const inbox = await f.inbox();
+  const rh = new JsonRpcProvider(CHAINS.robinhood.rpc, CHAINS.robinhood.id, { staticNetwork: true });
+  const [block, l2Price] = await Promise.all([ethRpc.getBlock('latest'), rh.send('eth_gasPrice', [])]);
+  const sub = await new Contract(inbox, ['function calculateRetryableSubmissionFee(uint256,uint256) view returns (uint256)'], ethRpc).calculateRetryableSubmissionFee(4, block.baseFeePerGas);
+  const floor = parseUnits('0.05', 'gwei'), p2 = BigInt(l2Price) * 2n;
+  return [sub * 3n / 2n, 150000n, p2 > floor ? p2 : floor];
+}
+async function bridge(st) {
+  if (!provider) return say(st, 'Connect the owner wallet first.', 'bad');
+  try {
+    const f = new Contract(FEEDER, FEEDER_ABI, ethRpc);
+    const [un, pot, max] = await Promise.all([f.unsplit(), f.potOwed(), f.maxBridgeFee()]);
+    const toPot = pot + un - 2n * (un / 10n);
+    const [sub, gas, per] = await bridgeFee(f);
+    const fee = sub + gas * per;
+    if (toPot === 0n) return say(st, 'Nothing waiting for the pot.', 'bad');
+    if (fee > max || fee * 2n > toPot) return say(st, `The bridge fee (${formatEther(fee)} ETH) is too high for ${formatEther(toPot)} ETH right now. Try later.`, 'bad');
+    say(st, 'Switch your wallet to Ethereum…');
+    await provider.send('wallet_switchEthereumChain', [{ chainId: '0x1' }]);
+    const s = await new BrowserProvider(await pickProvider(), 'any').getSigner();
+    say(st, `Confirm in your wallet: about ${formatEther(toPot - fee)} ETH goes to today's pot (bridge fee up to ${formatEther(fee)} ETH), plus Ethereum gas.`);
+    const tx = await new Contract(FEEDER, FEEDER_ABI, s).sendToPot(sub, gas, per);
+    say(st, 'Waiting for the transaction on Ethereum…');
+    await tx.wait();
+    say(st, "Bridged. It lands in today's pot on Robinhood in about 10–15 minutes.", 'ok');
+    refreshFeeder();
+  } catch (e) { say(st, `Didn't go through: ${e.shortMessage || e.reason || e.message}`, 'bad'); }
+  finally { try { await provider.send('wallet_switchEthereumChain', [{ chainId: CHAIN_HEX }]); } catch {} }
 }
 async function feed(st) {
   const v = String($('feedIn').value || '').trim();
@@ -349,7 +383,7 @@ async function feed(st) {
 }
 
 // ── start ───────────────────────────────────────────────────────────────────
-for (const [k, ch] of Object.entries(CHAINS)) $('chainSel').add(new Option(ch.name, k, false, k === CHAIN_KEY));
+for (const [k, ch] of Object.entries(CHAINS)) if (!ch.dev || k === CHAIN_KEY) $('chainSel').add(new Option(ch.name, k, false, k === CHAIN_KEY));
 $('chainSel').addEventListener('change', () => setChain($('chainSel').value));
 buildFields(); draw();
 try {

@@ -239,10 +239,11 @@
         <div class="stack">
           <div class="card" data-rh id="feederCard">
             <header><h3>Mint money to the pot</h3><span class="pill">Ethereum</span></header>
-            <p class="why">Send Jordy in HAM mint money to the feeder on Ethereum. It splits it 80% pot, 10% backers, 10% buyback. The pot's share is bridged to Robinhood at 00:05 UTC once it reaches 0.005 ETH.</p>
+            <p class="why">Send Jordy in HAM mint money to the feeder on Ethereum. It splits it 80% pot, 10% backers, 10% buyback. The pot's share is bridged to Robinhood at 00:05 UTC once it reaches 0.005 ETH, or press Bridge now and pay the Ethereum gas yourself.</p>
             <div class="now">Waiting for the pot <b id="fPot">–</b> · Backers <b id="fBackers">–</b> · Buyback <b id="fBuyback">–</b></div>
             <div class="now">Sent in so far <b id="fTotal">–</b> · Feeder <code id="fAddr"></code></div>
             <div class="field"><input type="number" id="feedIn" min="0" step="0.0001" value="0.009" aria-label="Amount to send in ETH"><span class="now">ETH</span><button class="btn" data-act="feed" type="button">Send to the pot</button></div>
+            <div class="actions"><button class="btn quiet" data-act="bridge" type="button">Bridge now</button><span class="now" id="fFee"></span></div>
             <div class="status" role="status"></div>
           </div>
           <div class="card">

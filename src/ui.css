@@ -522,3 +522,22 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
   .lb-dock { bottom: calc(18px + var(--sab)); gap: 14px; }
   .lb-enter { height: 54px; font-size: 13.5px !important; } .lb-fee { font-size: 12px; }
 }
+
+/* ── title, cleaner (24 Dec 2026): pot first, then play, then a compact how-to ── */
+.m-streak[hidden] { display: none; } /* the badge's inline-flex was beating [hidden]: an empty pill showed */
+.m-title .m-pot { margin-top: clamp(22px, 4vh, 36px); padding: 18px 20px 16px; gap: 8px; border-radius: 16px;
+  background: rgba(42, 39, 51, .46); box-shadow: inset 0 0 0 1px rgba(255, 250, 242, .08); }
+.m-pot-k { font: 600 11px/1 var(--f-label); letter-spacing: .16em; text-transform: uppercase; opacity: .78; }
+.m-pot-net { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1 var(--f-label); color: var(--bone-dim); }
+.m-pot-net::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #7bd88f; box-shadow: 0 0 8px rgba(123, 216, 143, .8); }
+.m-title .m-pot-v { font: 400 40px/1 var(--f-display); margin: 2px 0 2px; }
+.m-pot-in { margin: 0; font: 500 13px/1.35 var(--f-label); color: var(--cream); }
+.m-pot-in[hidden] { display: none; }
+.m-title .m-podium { color: var(--bone-dim); }
+.m-title .m-actions { margin-top: 18px; }
+.m-title .m-actions .btn:not(.primary) { white-space: nowrap; font-size: 15px; padding-left: 10px; padding-right: 10px; }
+.m-title .m-how { font: 600 11px/1 var(--f-label) !important; letter-spacing: .16em; text-transform: uppercase; color: var(--bone-dim); margin: clamp(24px, 4.5vh, 40px) 0 12px !important; }
+.m-title .m-steps { gap: 9px; }
+.m-title .m-steps li { font-size: 15px; line-height: 1.35; color: var(--bone); }
+.m-title .m-steps svg { width: 18px; height: 18px; margin-top: 1px; opacity: .85; }
+.m-title .m-links { margin-top: 20px; }

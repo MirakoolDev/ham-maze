@@ -1,15 +1,13 @@
 // Game settings and chains. The live settings come from the HamDailyRun contract on the selected chain (set from the
 // admin page); until it is deployed, or if the chain does not answer in time, the defaults below are used.
 // ?preview&mazeSize=16&cellSize=9... overrides them locally (the admin page's preview link), and such runs never count.
-// ?chain=aurora-testnet picks the chain (remembered for next time).
+// ?chain=<key> picks the chain (remembered for next time). Aurora (the NEAR hackathon build) was retired on 24 Dec 2026.
 
 // Each chain has its own pot and leaderboard. Fill in `contract` after deploying. `powerup` is the HamPowerUp NFT,
 // if one is deployed and registered as a booster on that chain. `flow` says which game contract runs there:
 // 'daily' is HamDailyRun (pay to enter, play, then submit the score); 'robinhood' is HamRobinhood (play first,
 // then one playRun call pays, mints the Score and ranks it). `dev` chains never show in the chain picker.
 export const CHAINS = {
-  'aurora-testnet': { id: 1313161555, name: 'Aurora Testnet', rpc: 'https://testnet.aurora.dev', explorer: 'https://explorer.testnet.aurora.dev', contract: '0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869', powerup: '0xe28b8E86028dED8D25b6B3800027032da37922a1', testnet: true },
-  aurora: { id: 1313161554, name: 'Aurora', rpc: 'https://mainnet.aurora.dev', explorer: 'https://explorer.aurora.dev', contract: '', powerup: '' },
   robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood' },
   // a local anvil running HamRobinhood, for testing: ?chain=local&contract=0x... (the referee reads HAM_CONTRACT_LOCAL)
   local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', testnet: true, dev: true },
