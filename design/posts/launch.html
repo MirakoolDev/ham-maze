@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HAM launch posts</title>
+<!-- The Robinhood launch announcement images (1600x900), in the same look as posts.html (Jost caps, dusk field).
+     Pick a card with ?card=live, ?card=claim or ?card=money. Render: node design/posts/render.mjs --page launch live claim money -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; background: #ece4da; }
+  body { font-family: Jost, 'Century Gothic', Futura, sans-serif; color: #24212c; }
+  .card { position: relative; width: 1600px; height: 900px; overflow: hidden; display: none; }
+  .card.on { display: block; }
+  .mark { position: absolute; left: 72px; top: 64px; }
+  .mark b { display: block; font-weight: 600; font-size: 22px; letter-spacing: .32em; }
+  .mark span { display: block; margin-top: 10px; font-size: 15px; letter-spacing: .26em; opacity: .7; }
+  .corner { position: absolute; right: 72px; top: 64px; text-align: right; }
+  .corner b { display: block; font-weight: 600; font-size: 17px; letter-spacing: .24em; }
+  .corner span { display: block; margin-top: 11px; font-size: 15px; letter-spacing: .26em; opacity: .7; }
+  .status { position: absolute; left: 72px; top: 186px; display: flex; align-items: center; gap: 14px; font-size: 15px; font-weight: 500; letter-spacing: .26em; text-transform: uppercase; }
+  .status i { width: 10px; height: 10px; border-radius: 50%; background: #e5547f; box-shadow: 0 0 0 6px rgba(229,84,127,.18); }
+  h1 { position: absolute; left: 68px; font-weight: 300; line-height: 1.02; letter-spacing: -.01em; }
+  .lede { position: absolute; left: 72px; font-size: 23px; line-height: 1.5; font-weight: 400; color: rgba(36,33,44,.82); }
+  .lede b { font-weight: 600; color: #24212c; }
+  .foot { position: absolute; left: 72px; bottom: 60px; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  .foot b { font-weight: 600; }
+  .strip { position: absolute; left: 48px; right: 48px; bottom: 48px; height: 172px; border-radius: 22px;
+    background: rgba(250,246,240,.74); backdrop-filter: blur(18px) saturate(1.1); border: 1px solid rgba(255,255,255,.7);
+    box-shadow: 0 20px 60px rgba(60,50,80,.16); display: grid; grid-template-columns: repeat(4, 1fr) 1.2fr; }
+  .strip > div { padding: 34px 0 0 32px; border-left: 1px solid rgba(36,33,44,.12); }
+  .strip > div:first-child { border-left: 0; }
+  .strip .n { font-weight: 300; font-size: 58px; line-height: 1; font-variant-numeric: tabular-nums; }
+  .strip .n small { font-size: 24px; letter-spacing: .06em; margin-left: 6px; }
+  .strip .l { margin-top: 16px; font-size: 13px; letter-spacing: .22em; text-transform: uppercase; opacity: .72; }
+  .strip .who { padding-right: 32px; }
+  .strip .who .l { margin-top: 0; }
+  .strip .who p { margin-top: 12px; font-size: 21px; line-height: 1.4; font-weight: 500; }
+
+  /* ── live: the trailer's view of home, with the facts on a frosted strip ── */
+  #live { background: linear-gradient(180deg, #a9c0e2 0%, #c6d4ea 55%, #dfe2ec 100%); }
+  #live .shot { position: absolute; top: 0; bottom: 0; left: 520px; right: 0; background: url('../../assets/trailer-poster.jpg') -760px -200px / 2520px 1418px no-repeat;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 380px); mask-image: linear-gradient(90deg, transparent 0, #000 380px); }
+  #live h1 { top: 232px; font-size: 108px; }
+  #live .lede { top: 392px; width: 600px; }
+
+  /* ── claim: the pass, and how the backers' 10% reaches them ── */
+  #claim { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  /* the pass art's own bottom line predates the June 4 end date, so show the art above it */
+  #claim .pass { position: absolute; right: 96px; top: 150px; width: 600px; height: 470px; border-radius: 6px;
+    background: url('../fundingworks/backer-pass-100.png') center top / 600px 600px no-repeat;
+    box-shadow: 0 2px 0 rgba(255,255,255,.6) inset, 0 40px 80px rgba(70,50,80,.22), 0 8px 20px rgba(70,50,80,.12); }
+  #claim .cap { position: absolute; right: 96px; top: 644px; width: 600px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+  #claim h1 { top: 186px; font-size: 84px; }
+  #claim ol { position: absolute; left: 72px; top: 410px; width: 640px; list-style: none; border-top: 1px solid rgba(36,33,44,.18); counter-reset: s; }
+  #claim li { display: grid; grid-template-columns: 74px 1fr; align-items: baseline; padding: 15px 0 14px; border-bottom: 1px solid rgba(36,33,44,.12); font-size: 22px; line-height: 1.4; }
+  #claim li::before { counter-increment: s; content: '0' counter(s); font-size: 14px; letter-spacing: .2em; opacity: .6; font-variant-numeric: tabular-nums; }
+  #claim li b { font-weight: 600; }
+
+  /* ── money: both splits as bars, backers' share in pink ── */
+  #money { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #money h1 { top: 150px; font-size: 84px; }
+  .flow { position: absolute; left: 72px; right: 72px; }
+  .flow.f1 { top: 318px; } .flow.f2 { top: 588px; }
+  .flow-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; letter-spacing: .24em; text-transform: uppercase; }
+  .flow-h b { font-weight: 600; font-size: 17px; }
+  .flow-h span { opacity: .66; }
+  .bar { display: flex; gap: 4px; height: 64px; margin-top: 16px; border-radius: 14px; overflow: hidden; }
+  .bar i { display: grid; place-items: center; font-style: normal; font-weight: 500; font-size: 22px; color: #fffaf2; background: rgba(36,33,44,var(--a)); }
+  .bar i.lo { color: #24212c; }
+  .bar i.bk { background: #e5547f; }
+  .keys { display: flex; gap: 0; margin-top: 14px; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
+  .keys span { display: block; padding-right: 10px; opacity: .72; white-space: nowrap; overflow: hidden; }
+  .keys span.bk { color: #c93f66; opacity: 1; font-weight: 600; }
+  /* ── end: the video's last card, the trailer's own HAM title with the launch line on top ── */
+  #end { background: #000 url('end-bg.png') center / cover; color: #fff6f1; }
+  #end .live { position: absolute; left: 0; right: 0; top: 176px; display: flex; justify-content: center; align-items: center; gap: 14px;
+    font-size: 18px; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; }
+  #end .live i { width: 11px; height: 11px; border-radius: 50%; background: #ff6a3d; box-shadow: 0 0 0 7px rgba(255,106,61,.22), 0 0 24px rgba(255,106,61,.8); }
+  #end .go { position: absolute; left: 0; right: 0; top: 720px; text-align: center; font-size: 17px; letter-spacing: .28em; text-transform: uppercase; opacity: .78; }
+</style>
+</head>
+<body>
+
+<section class="card" id="live">
+  <div class="mark"><b>HAM</b><span>HOME'S A MAZE</span></div>
+  <div class="shot"></div>
+  <p class="status"><i></i>Live on Robinhood Chain</p>
+  <h1>HAM is live.</h1>
+  <p class="lede">One maze a day, the same for everyone. Reach the monolith with the best Score and <b>the top three split the pot</b>. Every run is a Score NFT you keep.</p>
+  <div class="strip">
+    <div><p class="n">0.0003<small>ETH</small></p><p class="l">A run</p></div>
+    <div><p class="n">70%</p><p class="l">To the top three</p></div>
+    <div><p class="n">00:00</p><p class="l">New maze, UTC</p></div>
+    <div><p class="n">1</p><p class="l">Score NFT per run</p></div>
+    <div class="who"><p class="l">Play now</p><p>ham3d.fun<br>Practice free, no wallet</p></div>
+  </div>
+</section>
+
+<section class="card" id="claim">
+  <div class="mark"><b>HAM</b><span>THE BACKERS</span></div>
+  <h1>Backers, your 10%<br>is switched on.</h1>
+  <ol>
+    <li><span><b>10% of every daily pot</b> and <b>10% of every Jordy mint</b>, until June 4, 2027</span></li>
+    <li><span>Split evenly between the <b>7 passes</b></span></li>
+    <li><span>Sent to each holder <b>automatically</b>, or press <b>Send mine</b> any time</span></li>
+  </ol>
+  <div class="pass"></div>
+  <div class="cap"><span>Backer Pass · 7 holders</span><span>Paid on Robinhood + Ethereum</span></div>
+  <p class="foot"><b>ham3d.fun/backers</b> &nbsp;·&nbsp; See what your pass has earned</p>
+</section>
+
+<section class="card" id="money">
+  <div class="mark"><b>HAM</b><span>WHERE THE MONEY GOES</span></div>
+  <div class="corner"><b>WRITTEN IN THE CONTRACTS</b><span>THE SAME SPLIT EVERY TIME</span></div>
+  <h1>Where the money goes.</h1>
+  <div class="flow f1">
+    <div class="flow-h"><b>The daily pot</b><span>Every run's entry · Robinhood Chain</span></div>
+    <div class="bar">
+      <i style="flex: 40; --a: .92">40%</i><i style="flex: 20; --a: .72">20%</i><i style="flex: 10; --a: .56">10%</i><i class="bk" style="flex: 10">10%</i><i class="lo" style="flex: 10; --a: .22">10%</i><i class="lo" style="flex: 10; --a: .12">10%</i>
+    </div>
+    <div class="keys">
+      <span style="flex: 40">First place</span><span style="flex: 20">Second</span><span style="flex: 10">Third</span><span class="bk" style="flex: 10">Backers</span><span style="flex: 10">Buyback</span><span style="flex: 10">Tomorrow</span>
+    </div>
+  </div>
+  <div class="flow f2">
+    <div class="flow-h"><b>The Jordy in HAM mint</b><span>Every polaroid · Ethereum</span></div>
+    <div class="bar">
+      <i style="flex: 80; --a: .92">80% into the pot</i><i class="bk" style="flex: 10">10%</i><i class="lo" style="flex: 10; --a: .22">10%</i>
+    </div>
+    <div class="keys">
+      <span style="flex: 80">Sent across to Robinhood, then split as above</span><span class="bk" style="flex: 10">Backers</span><span style="flex: 10">Buyback</span>
+    </div>
+  </div>
+  <p class="foot"><b>ham3d.fun/backers</b> &nbsp;·&nbsp; Backers' share until June 4, 2027</p>
+</section>
+
+<section class="card" id="end">
+  <p class="live"><i></i>Live now on Robinhood Chain</p>
+  <p class="go">Play today&rsquo;s maze &nbsp;&middot;&nbsp; practise free</p>
+</section>
+
+<script>
+  const card = new URLSearchParams(location.search).get('card') || 'live';
+  document.getElementById(card).classList.add('on');
+</script>
+</body>
+</html>
