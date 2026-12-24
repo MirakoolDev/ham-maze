@@ -17,7 +17,14 @@ HAM runs on **Robinhood Chain** (chain 4663). It went live there on 23 December 
 | `HamScoreArt` | [`0xfbFd1aAE9aA79a55328A426d91F97374250AC637`](https://explorer.chain.robinhood.com/address/0xfbFd1aAE9aA79a55328A426d91F97374250AC637) | Draws each Score NFT on chain |
 | `HamBackers` | [`0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f`](https://explorer.chain.robinhood.com/address/0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f) | Shares the backers' 10% of every pot evenly between the 7 FundingWorks passes, through 4 June 2027 |
 
-On Ethereum: the HAM PFP "Jordy in HAM" (`0xf706241cEcAA7358635503950553EF036796e9DC`) and the FundingWorks backer pass (`0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2`). The Jordy mint money will flow into the pot through `HamPotFeeder`, and a second `HamBackers` on Ethereum will pay the backers' 10% of it. Both are still to be deployed.
+On Ethereum:
+
+| Contract | Address | What it does |
+| --- | --- | --- |
+| `HamPfp` | [`0xf706241cEcAA7358635503950553EF036796e9DC`](https://etherscan.io/address/0xf706241cEcAA7358635503950553EF036796e9DC) | "Jordy in HAM", the polaroid PFPs |
+| `HamPotFeeder` | [`0xaB2e404429d509fF7e94f15bAFbb4bbcFB7e599e`](https://etherscan.io/address/0xaB2e404429d509fF7e94f15bAFbb4bbcFB7e599e) | Takes the Jordy mint money: 10% backers, 10% buyback, 80% bridged into the Robinhood pot |
+| `HamBackers` | [`0x1433F1D236dFaB4e9D88fD642B420859a8968Fe9`](https://etherscan.io/address/0x1433F1D236dFaB4e9D88fD642B420859a8968Fe9) | Shares the backers' 10% of the mint money evenly between the 7 passes, reading each holder live |
+| FundingWorks pass | [`0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2`](https://etherscan.io/address/0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2) | The 7 backer passes |
 
 | What | Where |
 | --- | --- |

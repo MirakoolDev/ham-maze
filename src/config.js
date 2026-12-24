@@ -17,7 +17,7 @@ export const CHAINS = {
 export const DEFAULT_CHAIN = 'robinhood';
 // The backers' 10%: HamBackers shares it evenly between the FundingWorks backer passes (ids 1..passes), one copy
 // on each chain the money lands on. `pass` is the FundingWorks pass on Ethereum (it can't be transferred).
-export const BACKERS = { pass: '0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2', passes: 7, ethereum: '', robinhood: '0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f',
+export const BACKERS = { pass: '0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2', passes: 7, ethereum: '0x1433F1D236dFaB4e9D88fD642B420859a8968Fe9', robinhood: '0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f',
   campaign: 'https://www.funding.works/0x0C185ad21a28c62969711b8F57f1Ed3ceEB504d2' };
 // The polaroids (HAM PFP, "Jordy in HAM") live on Ethereum. A holder can develop (reveal) one from the lobby.
 export const PFP = { chainId: 1, name: 'Ethereum', rpc: 'https://ethereum-rpc.publicnode.com', address: '0xf706241cEcAA7358635503950553EF036796e9DC', opensea: 'https://opensea.io/collection/jordy-in-ham',
