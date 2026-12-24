@@ -1,0 +1,48 @@
+<!-- Light/dark switch for the HAM pages (story, backers, HAM Table), added to each page's <head> by build.mjs.
+     Each page defines its colours for both themes: bare :root, then under prefers-color-scheme guarded by
+     :not([data-theme]), then again under [data-theme]. Until someone presses the switch, nothing is set and the
+     page follows the device; once pressed, the choice is kept in localStorage ('ham.theme'). -->
+<script>
+(function () {
+  var KEY = 'ham.theme', root = document.documentElement;
+  try { var t = localStorage.getItem(KEY); if (t === 'light' || t === 'dark') root.setAttribute('data-theme', t); } catch (e) {}
+  var dark = function () {
+    var t = root.getAttribute('data-theme');
+    return t ? t === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  };
+  var SUN = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>';
+  var MOON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+  function paint(b) {
+    var d = dark();
+    b.innerHTML = d ? SUN : MOON;
+    b.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode');
+    b.title = d ? 'Light mode' : 'Dark mode';
+  }
+  function mount() {
+    var bar = document.querySelector('header.nav .wrap');
+    if (!bar || bar.querySelector('.theme-sw')) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'theme-sw';
+    b.addEventListener('click', function () {
+      var next = dark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      try { localStorage.setItem(KEY, next); } catch (e) {}
+      paint(b);
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { paint(b); });
+    paint(b);
+    // just before the page's main button (Back HAM / Play), so it sits with the other controls
+    var btns = bar.querySelectorAll('.btn'), last = btns[btns.length - 1];
+    if (last) last.parentNode.insertBefore(b, last); else bar.appendChild(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+})();
+</script>
+<style>
+  .theme-sw { appearance: none; flex: 0 0 auto; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0;
+    border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); cursor: pointer;
+    transition: color .12s, background .12s; }
+  .theme-sw:hover { color: var(--ink); background: var(--surface-2, var(--surface)); }
+  .theme-sw:focus-visible { outline: 2px solid var(--signal, var(--ink)); outline-offset: 2px; }
+  header.nav .wrap > .theme-sw { margin-left: auto; margin-right: -8px; }
+</style>

@@ -311,7 +311,7 @@
     color-scheme: dark;
   }
   @media (prefers-color-scheme: light) {
-    :root {
+    :root:not([data-theme="dark"]) {
       --bg: #f7f2ea;
       --surface: #fffcf6;
       --surface-2: #efe8dd;
@@ -331,6 +331,26 @@
       --logo-filter: brightness(0) opacity(0.82);
       color-scheme: light;
     }
+  }
+  :root[data-theme="light"] {
+      --bg: #f7f2ea;
+      --surface: #fffcf6;
+      --surface-2: #efe8dd;
+      --line: rgba(42, 39, 51, 0.12);
+      --ink: #2a2733;
+      --muted: rgba(42, 39, 51, 0.74);
+      --faint: rgba(42, 39, 51, 0.54);
+      --cream: #2a2733;
+      --cream-hover: #403a4d;
+      --signal: #c93f66;
+      --orange: #c93f66;
+      --orange-soft: #b6355a;
+      --holds: #1f7f52;
+      --partly: #9a6500;
+      --notyet: #857f8f;
+      --nav-bg: rgba(247, 242, 234, 0.9);
+      --logo-filter: brightness(0) opacity(0.82);
+      color-scheme: light;
   }
   body { font-feature-settings: "tnum"; }
   body::before, header.nav { background: var(--nav-bg); }

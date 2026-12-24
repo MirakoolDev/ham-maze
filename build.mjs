@@ -115,6 +115,12 @@ ${body}
   };
   page('site/story.html', 'dist/story.html', 'HAM is a daily maze shooter. Every run becomes a Score NFT, the top three split the pot, and nothing launches a new coin.');
   page('site/backers.html', 'dist/backers.html', 'Everyone who holds a HAM Backer Pass, by pass number and ENS name.');
+  // the light/dark switch, on every HAM page with both themes (the NFT gallery is dark only)
+  const sw = fs.readFileSync('src/theme-switch.html', 'utf8');
+  for (const f of ['dist/story.html', 'dist/backers.html', 'dist/leaderboard.html']) {
+    const h = fs.readFileSync(f, 'utf8'); if (!h.includes('</head>')) throw new Error(`${f}: no </head> for the theme switch`);
+    fs.writeFileSync(f, h.replace('</head>', `${sw}\n</head>`));
+  }
   page('site/nfts.html', 'dist/nfts.html', 'The HAM NFTs: Scores drawn from the day\'s real maze, and Power-Up guns sold in sealed packs.');
   // Share cards: every public page gets the same 1200x630 image (assets/og.png, rendered from
   // design/og/og.html) plus its own title and description, so links unfurl on X, Discord and Telegram.
