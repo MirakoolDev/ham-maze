@@ -39,11 +39,28 @@ On Ethereum:
 | Owner settings page | `/admin` (`src/admin.js`) |
 | Deploy page: connect your own wallet and sign | `/deploy` (`src/mainnet-deploy.js`) |
 
+### How a pot run works (Robinhood Chain)
+
+1. **Pay first.** Press *Play for the pot*. Your wallet sends 0.0003 ETH into today's pot with `fundPot(today)` before the maze starts. A holder's free run (a polaroid once a game week, a backer pass or Home key once a day) skips the payment.
+2. **One payment, one run.** `/api/referee` (`action: 'start'`) reads that payment's receipt, spends it and opens one run (a ticket) with your next attempt number for the day. The same payment can't open a second run. The run is spent once you move: dying, quitting or never recording leaves the fee in the pot, and another try is another payment.
+3. **Play.** Reach the monolith, die, or stop with *End run, keep my score* in the pause menu. The game tells the referee when the timer starts (`action: 'go'`).
+4. **Referee.** The game sends the finished run. The referee rebuilds the day's maze from the seed and the on-chain settings, rejects impossible runs, checks that the run's time matches the real time since it started (pauses up to 5 minutes are allowed), and signs the points. It signs each ticket once; asking again returns the same result.
+5. **Record.** `playRun` (or `playFreeRun`) records the signed run and mints its Score NFT, with no fee because it was paid at the start. Each run after your first of the day keeps 8% fewer points, down to 60%.
+6. **Payout.** After the UTC day ends, `settle()` splits the pot (see [the story page](https://ham3d.fun/story)).
+
+Pay-first is on while the contract's `entryFee` is 0 (admin → Money → *When players pay*). With an `entryFee` above 0 the older flow runs instead: play first, and `playRun` takes the fee when you record.
+
+### Points
+
+- **A finish** (the monolith): speed (up to 12,000) + route (up to 2,000 for walking the shortest way) + 400 per sentry.
+- **An unfinished run** (died or ended early): 400 per sentry + up to 800 for ground gained, measured in route steps toward the monolith. The referee works out the progress from the closest cell reached and checks it against the distance walked and the time. A finish always scores more.
+- Then polaroid boosts (from their traits) and the repeat-run cut apply. Ties go to the faster time.
+
 ### Earlier: Aurora (NEAR hackathon)
 
 HAM was first built for a NEAR hackathon on **Aurora**. The hackathon version, `HamDailyRun` and `HamPowerUp`, is still live on Aurora Testnet ([`0xa05A…1869`](https://explorer.testnet.aurora.dev/address/0xa05A8D95a26c7CD12d4Ae26CBbE8906c92FA1869), [`0xe28b…22a1`](https://explorer.testnet.aurora.dev/address/0xe28b8E86028dED8D25b6B3800027032da37922a1)). You can still pick it with `?chain=aurora-testnet`. The sections below about `HamDailyRun` describe that version.
 
-### How a paid run works
+### How a paid run worked on Aurora
 
 1. **Enter.** Pick a chain on the title screen and press *Play for the pot*. Your wallet pays the entry fee to `HamDailyRun.enter()`. 100% of it goes into today's pot.
 2. **Play.** Reach the monolith. Retries during the run are free.
@@ -51,7 +68,7 @@ HAM was first built for a NEAR hackathon on **Aurora**. The hackathon version, `
 4. **Record.** Your wallet submits the signed points to `submitRun()`. The contract checks the signature, adds any holder boosts (for example $PFWA holders) and keeps your best run of the day.
 5. **Payout.** After the UTC day ends, `settle()` pays the top three 40/20/10. 20% goes to the treasury for the project's backers, and 10% rolls into tomorrow's pot.
 
-### Points
+### Points on Aurora
 
 Speed (up to 12,000) + route (up to 2,000 for walking the shortest way) + 400 per sentry + 600 per rival beaten, then multiplied by holder boosts (up to +50%). Ties go to the faster time.
 
@@ -62,7 +79,7 @@ Speed (up to 12,000) + route (up to 2,000 for walking the shortest way) + 400 pe
 - `node api/dev.mjs`: local referee on http://localhost:5174 (reads `REFEREE_KEY` from `.env.local`, which is never committed)
 - `npm run build`: single-file build in `dist/` (`index.html`, `admin.html`, and `artifact.html` for Claude artifacts)
 
-Practice runs need no wallet. To play for the pot you need a wallet on Aurora Testnet with testnet ETH from the [Aurora faucet](https://aurora.dev/faucet).
+Practice runs need no wallet. To play for the pot you need a wallet on Robinhood Chain with a little ETH (0.0003 a run plus gas). For local testing, `anvil` plus the `local` chain in `src/config.js` works the same way.
 
 ### Deploy the contract
 
@@ -82,7 +99,7 @@ Either way, put the deployed address in `CHAINS['aurora-testnet'].contract` in `
 ### Deploy the site (Vercel)
 
 1. Import this repo in Vercel. It auto-detects `vercel.json` (`buildCommand: npm run build`, `outputDirectory: dist`); no framework preset needed.
-2. Add one environment variable: `REFEREE_KEY`, the private key in `.env.local` (never commit that file). This is what signs run scores server-side at `/api/referee`.
+2. Add the environment variables: `REFEREE_KEY`, the private key in `.env.local` (never commit that file), which signs run scores server-side at `/api/referee`; and a Redis (Vercel's Upstash integration, `KV_REST_API_URL` + `KV_REST_API_TOKEN`), which holds the run tickets and the run counter. Without Redis the referee refuses to start or sign pot runs.
 3. Deploy. The game, `/admin` and `/deploy` are all static pages built into `dist/`; the referee runs as a Vercel serverless function at `/api/referee`.
 
 ## Admin page

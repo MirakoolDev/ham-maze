@@ -427,30 +427,30 @@
     <div class="wrap">
       <p class="kicker">How it works</p>
       <h2>Each run is a choice.</h2>
-      <p class="intro">How it works on Robinhood Chain. A run costs the entry fee, and losing costs the same. There are no free retries, and your first run of the day counts most: everyone gets the same maze, so each run after it keeps 8% fewer points, down to 60%. Nothing happens on its own. You decide when to play, when to sell and when to claim.</p>
+      <p class="intro">How it works on Robinhood Chain. You pay before the run starts, and one payment is one run. Losing, quitting or never recording costs the same, because the fee is already in the pot. There are no free retries, and your first run of the day counts most: everyone gets the same maze, so each run after it keeps 8% fewer points, down to 60%. Nothing happens on its own. You decide when to play, when to sell and when to claim.</p>
 
       <div class="steps">
         <div class="step">
           <div>
             <span class="step-n">01</span>
-            <h3>Pay and play</h3>
-            <p>One transaction does everything. It pays the fee, checks the referee's signature on your result, mints your Score and ranks it. There is no separate enter-then-submit step to abandon halfway.</p>
+            <h3>Pay, then play</h3>
+            <p>The entry fee goes into today's pot before the maze starts, and it opens exactly one run. Reach the monolith, die in a corridor or stop with <b>End run, keep my score</b> from the pause menu: the run is over either way, and the referee signs what it scored. One more transaction, with no fee, records it and mints your Score. Practice is free on the same maze and never touches the pot.</p>
             <dl class="facts">
-              <div><dt>Entry fee</dt><dd>0.001 ETH</dd></div>
+              <div><dt>Entry fee</dt><dd>0.0003 ETH, paid before the run</dd></div>
               <div><dt>Free runs</dt><dd>1 a week per polaroid, 1 a day per backer pass or Home key</dd></div>
-              <div><dt>Retry after a loss</dt><dd>a new fee</dd></div>
+              <div><dt>Another try</dt><dd>a new fee</dd></div>
               <div><dt>Each run after your first today</dt><dd>8% fewer points, down to 60%</dd></div>
             </dl>
           </div>
-          <div class="receipt" aria-label="What one playRun transaction does">
-            <div class="head"><b>playRun()</b><span>1 transaction</span></div>
+          <div class="receipt" aria-label="What happens in one paid run">
+            <div class="head"><b>One run</b><span>2 transactions</span></div>
             <ol>
-              <li><span>Pay the entry fee</span><b>0.001 ETH</b></li>
-              <li><span>Check the referee's signature</span><b>valid</b></li>
-              <li><span>Mint the Score</span><b>No. 142</b></li>
-              <li><span>Rank it for today</span><b>2nd</b></li>
+              <li><span>Pay into today's pot</span><b>0.0003 ETH</b></li>
+              <li><span>Play the maze</span><b>one try</b></li>
+              <li><span>Referee checks and signs</span><b>valid</b></li>
+              <li><span>Record it, mint the Score</span><b>No. 142</b></li>
             </ol>
-            <div class="foot"><span>Lost the run?</span><span>Still minted, still ranked</span></div>
+            <div class="foot"><span>Died or ended early?</span><span>Still scored, still ranked</span></div>
           </div>
         </div>
 
@@ -458,10 +458,11 @@
           <div>
             <span class="step-n">02</span>
             <h3>Keep the Score</h3>
-            <p>Win, lose or die in the first corridor, the run becomes an NFT in your wallet. It ranks on points for the day. You can hold it, or sell it to anyone at any price before it's claimed.</p>
+            <p>Win, lose or die in the first corridor, the run becomes an NFT in your wallet. It ranks on points for the day. A finish scores speed, route and sentries. A run that doesn't reach the monolith scores its sentries and the ground it gained toward it, so a finish always ranks higher. You can hold it, or sell it to anyone at any price before it's claimed.</p>
             <dl class="facts">
               <div><dt>Mints on</dt><dd>every run</dd></div>
               <div><dt>Ranked</dt><dd>top 3 by points</dd></div>
+              <div><dt>Unfinished run</dt><dd>400 a sentry + up to 800 for ground gained</dd></div>
               <div><dt>Transferable</dt><dd>until its claim starts</dd></div>
             </dl>
           </div>
@@ -735,7 +736,8 @@
       <p class="kicker">Glossary</p>
       <h2>Plain words.</h2>
       <dl class="gloss">
-        <dt>Run</dt><dd>One paid attempt at the day's maze. It pays the fee, records the signed result and mints a Score, all in one transaction.</dd>
+        <dt>Run</dt><dd>One paid attempt at the day's maze. The fee goes into the pot before it starts; when it ends (finished, died or ended early) the signed result is recorded and minted as a Score.</dd>
+        <dt>End run</dt><dd>The pause-menu button that stops a run and keeps what it scored so far: its sentries and the ground it gained.</dd>
         <dt>Score</dt><dd>The NFT a run becomes: the day's maze drawn as far as you got, with points, time, kills and whether you found the monolith.</dd>
         <dt>Monolith</dt><dd>The orange glass shaft at the centre of every maze. Reaching it finishes the run.</dd>
         <dt>Settle</dt><dd>Fixes the day's top three Scores and their prizes, 15 minutes after the day ends.</dd>
@@ -771,7 +773,7 @@
   // ticker, clearly marked as example activity until the contract is live
   const items = [
     '<b>No. 142</b> claimed <span class="warm">0.0184 ETH</span>',
-    'Run entered &middot; <b>0.001 ETH</b>',
+    'Run entered &middot; <b>0.0003 ETH</b>',
     '<b>No. 151</b> sold for <b>0.006 ETH</b>',
     'Crew bonus <span class="up">unlocked</span>',
     '<b>No. 160</b> signal lost at 0:41',
