@@ -21,7 +21,7 @@ import { setCellSize, CELL } from './world.js';
 import { PFP } from './config.js';
 import { chain } from './chain.js';
 import { formatEther } from 'ethers';
-import { scoreRun, shortestMetres } from './score.js';
+import { scoreRun, shortestMetres, stepsToGoal, scorePartial } from './score.js';
 import { createRunner, createThirdCam } from './runner.js';
 
 // Size and difficulty come from the admin settings (defaults match the Unity scene: 12 x 12 cells of 7 m, 8 sentries).
@@ -60,6 +60,7 @@ const seed = dailySeed();
 const maze = generateMaze(MAZE_W, MAZE_D, seed, CFG.loops);
 const world = buildWorld(scene, maze);
 const SHORTEST = shortestMetres(maze, CELL); // metres from spawn to the monolith, for the route score
+const STEPS = stepsToGoal(maze); // route steps from each cell to the monolith: how far an unfinished run got
 const effects = createEffects(scene);
 const audio = createAudio();
 const input = createInput(canvas);
@@ -160,7 +161,7 @@ function startRun() {
   weapon.reset(); enemies.reset(); effects.clear(); hud.reset(); input.resetTouch();
   crates.reset(); enemies.lure = null;
   hud.setKills(0, DRONES);
-  state.elapsed = 0; state.timerOn = false; state.hp = MAX_HP; state.sinceHurt = 99;
+  state.elapsed = 0; state.timerOn = false; state.hp = MAX_HP; state.sinceHurt = 99; state.bestSteps = STEPS[0];
   hud.setScreen(null);
   if (state.retries === 0 && introDue()) {
     // from above and behind the start, along the line to the monolith
@@ -185,21 +186,27 @@ function resume() {
   setMode('play');
   hud.setScreen(null); input.lock(); canvas.focus();
 }
-function complete() {
+const debriefHead = document.querySelector('[data-s="complete"] .m-h');
+function complete() { finishRun(true); }
+/** End the run and show its score: a finish (the monolith), or an unfinished run (died, or "End run, keep my
+ *  score") that scores its sentries and the ground it gained. A pot run's score is then recorded either way. */
+function finishRun(completed, head) {
   setMode('complete'); state.timerOn = false; input.unlock();
-  audio.win(); world.celebrate();
-  const run = { timeMs: Math.round(state.elapsed * 1000), walked: player.walked, kills: enemies.kills, rivals: 0, completed: true };
-  const score = scoreRun(run, SHORTEST);
+  if (completed) { audio.win(); world.celebrate(); }
+  const run = { timeMs: Math.max(1, Math.round(state.elapsed * 1000)), walked: player.walked, kills: enemies.kills, rivals: 0, completed, stepsLeft: completed ? 0 : state.bestSteps };
+  const score = completed ? scoreRun(run, SHORTEST) : scorePartial({ kills: enemies.kills, progress: STEPS[0] > 0 ? 1 - state.bestSteps / STEPS[0] : 0 });
   const stats = { time: state.elapsed, walked: player.walked, retries: state.retries, kills: enemies.kills, acc: weapon.shots ? weapon.hits / weapon.shots : 0, score };
+  debriefHead.textContent = completed ? 'Monolith found' : head || 'Run ended';
   lastRun = run; pendingSigned = null;
-  const st = recordFinish(seed);
+  const st = completed ? recordFinish(seed) : { count: 0 };
   lastShare = { seed, time: fmtTime(state.elapsed), kills: enemies.kills, points: score.total.toLocaleString('en-US'), walked: `${Math.round(player.walked)} m`, streakCount: st.count };
   resetShare(); showStreak();
   setTimeout(() => {
     hud.debrief(stats); hud.show(false); hud.setScreen('complete');
-    if (ticket) recordRun();
+    if (ticket && !completed && score.total <= 0) setStatus(runStatus, 'Nothing to record yet: no sentries destroyed and no ground gained.');
+    else if (ticket) recordRun();
     else setStatus(runStatus, CFG.practice ? 'Practice run, so this score stays here. Play for the pot from the main page to put it on-chain.' : chain.enabled() && !OFFCHAIN ? 'Practice run, so this score stays here. Play for the pot to put it on-chain.' : '');
-  }, 2200);
+  }, completed ? 2200 : 900);
 }
 
 // ── paid runs: pay to enter, the referee checks the finished run, the score is recorded on-chain ──
@@ -409,6 +416,8 @@ async function playPot() {
   finally { potBtn.disabled = false; }
 }
 function die() {
+  // a pot run that has started ends here, and what it scored is recorded
+  if (ticket && (!ticket.payFirst || ticket.went) && state.timerOn) { finishRun(false, 'Signal lost'); return; }
   setMode('dead'); input.unlock();
   retryBtn.textContent = ticket && ticket.payFirst && ticket.went ? 'Back to title' : 'Retry';
   hud.dead({ time: state.elapsed, kills: enemies.kills });
@@ -420,6 +429,7 @@ input.onUnlock = () => { if (state.mode === 'play') pause(); };
 input.onPause = pause;
 hud.on('deploy', () => openLobby(false, () => { state.retries = 0; startRun(); }));
 hud.on('resume', resume);
+hud.on('forfeit', () => { if (state.mode === 'paused') finishRun(false); });
 // pay first: once a paid run has started, it's spent. Another try goes back to the title to pay again.
 function spentRun() {
   if (!(ticket && ticket.payFirst && ticket.went)) return false;
@@ -609,6 +619,11 @@ function tick(dt, inp) {
 
       if (!state.timerOn && player.distFromSpawn() >= 1) { state.timerOn = true; if (ticket && ticket.payFirst) chain.go(ticket); } // Unity: moveDistanceThreshold = 1
       if (state.timerOn) state.elapsed += dt;
+      { // the closest the run has come to the monolith, in route steps
+        const cx = Math.round(player.pos.x / CELL), cz = Math.round(-player.pos.z / CELL);
+        const s = cx >= 0 && cz >= 0 && cx < maze.width && cz < maze.depth ? STEPS[cx * maze.depth + cz] : -1;
+        if (s >= 0 && s < state.bestSteps) state.bestSteps = s;
+      }
       state.sinceHurt += dt;
       if (state.sinceHurt > REGEN_DELAY && state.hp < MAX_HP) state.hp = Math.min(MAX_HP, state.hp + REGEN_RATE * dt);
       // crates: walk into one to pick it up (one at a time), Q to use it

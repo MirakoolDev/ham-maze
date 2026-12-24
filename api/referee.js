@@ -9,7 +9,7 @@
 import { JsonRpcProvider, Contract, Wallet, getBytes, isAddress, getAddress, parseEther } from 'ethers';
 import { CHAINS, FIELDS } from '../src/config.js';
 import { dailySeed } from '../src/maze.js';
-import { dayMaze, shortestMetres, scoreRun, implausible } from '../src/score.js';
+import { dayMaze, shortestMetres, scoreRun, implausible, stepsToGoal, scorePartial, implausiblePartial } from '../src/score.js';
 import { blinkSkipMetres } from '../src/crates.js';
 import { nextAttempt, CounterUnavailable, claim, put, get } from './run-counter.js';
 import { perksFor, passPeriod } from './perks.js';
@@ -63,6 +63,7 @@ export async function referee(body, key = process.env.REFEREE_KEY) {
   const wallet = new Wallet(key);
   const p = getAddress(player);
   if (c.flow === 'robinhood') {
+    r.stepsLeft = Math.round(Number(run.stepsLeft));
     try { return await robinhood({ chain, day, p, r, completed: run.completed === true, ticket: body.ticket }, new Contract(address, RH_ABI, provider), wallet); }
     catch (e) { if (e instanceof CounterUnavailable) return fail(503, e.message); throw e; }
   }
@@ -94,7 +95,7 @@ export async function referee(body, key = process.env.REFEREE_KEY) {
 // it was opened for. Not recording it, dying or quitting leaves the money in the pot. A holder's free run
 // works the same way ({ action: 'start', free: true }): the pass is spent at the start, not at the record.
 // While entryFee is above 0 the old pay-at-the-end flow still works, so switching is one owner transaction.
-const START_SLACK_MS = 90_000; // from 'go' to the check: the run's own time plus this, for pauses and the network
+const START_SLACK_MS = 5 * 60_000; // from 'go' to the check: the run's own time plus this, for pauses and the network
 const fail = (status, error) => ({ status, body: { error } });
 
 async function startRun({ chain, c, p, tx, free }, k, wallet) {
@@ -160,19 +161,30 @@ async function robinhood({ chain, day, p, r, completed, ticket }, k, wallet) {
       return out;
     }
   }
-  // Only finished runs: the scoring and the plausibility checks both assume the monolith was reached.
-  // With a ticket, the check itself spends it either way, so a paid run can't be tried again.
+  // A finished run scores speed, route and sentries; an unfinished one (died, or ended early) scores its sentries
+  // and how far along the route it got. With a ticket, the check itself spends it either way, so a paid run
+  // can't be tried again.
   const spend = async (out) => { if (t) await put(`ham:sig:${ticket}`, JSON.stringify(out)); return out; };
-  if (!completed) return spend(fail(422, 'Only runs that reach the monolith can be recorded'));
   const [onChain, cfgRaw, perks, maxPoints] = await Promise.all([k.attempts(day, p), k.configFor(day), perksFor(p, k, day), k.MAX_RUN_POINTS()]);
 
   const cfg = Object.fromEntries(FIELDS.map((f, i) => [f.key, Number(cfgRaw[i])]));
   const maze = dayMaze(dailySeed(new Date(day * 86400e3)), cfg);
   const shortest = shortestMetres(maze, cfg.cellSize);
-  const why = implausible(r, shortest, cfg, blinkSkipMetres(maze, cfg.cellSize));
-  if (why) return spend(fail(422, `Run rejected: ${why}`));
-
-  const score = scoreRun(r, shortest);
+  const skip = blinkSkipMetres(maze, cfg.cellSize);
+  let score;
+  if (completed) {
+    const why = implausible(r, shortest, cfg, skip);
+    if (why) return spend(fail(422, `Run rejected: ${why}`));
+    score = scoreRun(r, shortest);
+  } else {
+    const dist = stepsToGoal(maze), start = dist[0];
+    if (!Number.isInteger(r.stepsLeft) || r.stepsLeft < 0 || r.stepsLeft > Math.max(...dist)) return spend(fail(422, 'Run rejected: bad numbers'));
+    r.progress = start > 0 ? Math.max(0, 1 - r.stepsLeft / start) : 0;
+    const why = implausiblePartial(r, shortest, cfg, skip);
+    if (why) return spend(fail(422, `Run rejected: ${why}`));
+    score = scorePartial(r);
+    if (score.total <= 0) return spend(fail(422, 'Nothing to record yet: no sentries destroyed and no ground gained'));
+  }
   const points = Math.min(score.total, Number(maxPoints));
   const boostBps = perks.boostBps;
   let attempt, pass;
@@ -181,9 +193,9 @@ async function robinhood({ chain, day, p, r, completed, ticket }, k, wallet) {
     pass = perks.pass;
     attempt = await nextAttempt({ contract: await k.getAddress(), day, player: p, onChain: Number(onChain) });
   }
-  const digest = await k.runDigest(day, p, attempt, points, r.timeMs, r.kills, true, boostBps, pass);
+  const digest = await k.runDigest(day, p, attempt, points, r.timeMs, r.kills, completed, boostBps, pass);
   const signature = await wallet.signMessage(getBytes(digest));
-  const out = { status: 200, body: { chain, day, attempt, boostBps, pass: pass.toString(), player: p, points, timeMs: r.timeMs, kills: r.kills, completed: true, breakdown: score, shortest: Math.round(shortest), signature, ticket: ticket || null } };
+  const out = { status: 200, body: { chain, day, attempt, boostBps, pass: pass.toString(), player: p, points, timeMs: r.timeMs, kills: r.kills, completed, breakdown: score, shortest: Math.round(shortest), signature, ticket: ticket || null } };
   if (t && !(await claim(`ham:sig:${ticket}`, JSON.stringify(out)))) return JSON.parse(await get(`ham:sig:${ticket}`));
   return out;
 }

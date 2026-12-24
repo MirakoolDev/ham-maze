@@ -89,7 +89,7 @@ export function createHud({ magSize = 30 } = {}) {
     debrief({ time, walked, retries, kills, acc, score }) {
       if (score) {
         fields('points', score.total.toLocaleString('en-US'));
-        fields('breakdown', `Speed ${score.time.toLocaleString('en-US')} · Route ${score.route.toLocaleString('en-US')} · Sentries ${score.sentries.toLocaleString('en-US')}${score.rivals ? ` · Rivals ${score.rivals.toLocaleString('en-US')}` : ''}`);
+        fields('breakdown', score.partial ? `Ground gained ${score.progress.toLocaleString('en-US')} · Sentries ${score.sentries.toLocaleString('en-US')} · No finish bonus` : `Speed ${score.time.toLocaleString('en-US')} · Route ${score.route.toLocaleString('en-US')} · Sentries ${score.sentries.toLocaleString('en-US')}${score.rivals ? ` · Rivals ${score.rivals.toLocaleString('en-US')}` : ''}`);
       }
       fields('time', fmtTime(time)); fields('walked', `${Math.round(walked)} m`); fields('retries', String(retries));
       fields('kills', String(kills)); fields('acc', `${Math.round(acc * 100)}%`);

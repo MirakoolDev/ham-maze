@@ -73,3 +73,49 @@ export function implausible({ timeMs, walked, kills = 0, rivals = 0 }, shortest,
   if (rivals < 0 || rivals > 3) return 'too many rivals';
   return null;
 }
+
+// ── Unfinished runs (died, or ended with "End run, keep my score") ─────────────────────────
+// They score the sentries destroyed plus credit for how far along the maze the run got, measured in route steps
+// toward the monolith (not straight-line distance), so wandering doesn't count. There's no speed or route score:
+// those belong to a finish, and the progress credit is kept below what a finish earns for its route.
+export const PROGRESS_POINTS = 800; // the whole way to the monolith without touching it
+
+/** Steps from every cell to the monolith along the maze, as an array indexed x * depth + z (-1 = unreachable). */
+export function stepsToGoal(maze) {
+  const { width: W, depth: D } = maze, key = (x, z) => x * D + z;
+  const dist = new Array(W * D).fill(-1), q = [[maze.goal.x, maze.goal.z]];
+  dist[key(maze.goal.x, maze.goal.z)] = 0;
+  const open = (c, dx, dz) => (dx === 1 ? !c.R : dx === -1 ? !c.L : dz === 1 ? !c.F : !c.B);
+  while (q.length) {
+    const [x, z] = q.shift();
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const a = x + dx, b = z + dz;
+      if (a < 0 || b < 0 || a >= W || b >= D || dist[key(a, b)] !== -1 || !open(maze.cell(x, z), dx, dz)) continue;
+      dist[key(a, b)] = dist[key(x, z)] + 1; q.push([a, b]);
+    }
+  }
+  return dist;
+}
+
+/** Points for an unfinished run. `progress` is 0..1: the share of the route to the monolith the run got through. */
+export function scorePartial({ kills = 0, rivals = 0, progress = 0 }) {
+  const p = Math.max(0, Math.min(1, Number(progress) || 0));
+  const prog = Math.round(PROGRESS_POINTS * p);
+  const sentries = Math.round(kills) * POINTS.sentry;
+  const rivalPts = Math.round(rivals) * POINTS.rival;
+  return { time: 0, route: 0, progress: prog, sentries, rivals: rivalPts, total: prog + sentries + rivalPts, partial: true };
+}
+
+/** Why an unfinished run is not believable, or null: it can't have got further than it walked, or walked further
+ *  than its time allows. */
+export function implausiblePartial({ timeMs, walked, kills = 0, rivals = 0, progress = 0 }, shortest, cfg, skip = 0) {
+  if (!(timeMs > 0) || !(walked >= 0) || !(progress >= 0 && progress <= 1)) return 'bad numbers';
+  if (timeMs > 3 * 3600e3) return 'run too long';
+  if (progress >= 0.999) return 'a run that reached the monolith is a finished run';
+  const least = Math.max(0, progress * shortest * CORNER_CUT - skip);
+  if (walked < least) return 'got further than it walked';
+  if (walked > (MAX_SPEED * timeMs) / 1000 + 5) return 'walked further than possible in that time';
+  if (kills < 0 || kills > cfg.sentries) return 'more sentries than exist';
+  if (rivals < 0 || rivals > 3) return 'too many rivals';
+  return null;
+}
