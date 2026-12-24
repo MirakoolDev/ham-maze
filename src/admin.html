@@ -92,12 +92,12 @@
   @media (max-width: 820px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   .stack { display: grid; gap: 16px; min-width: 0; }
 
-  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; display: grid; gap: 12px; min-width: 0; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
   .card > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   .card h3 { margin: 0; font: 900 19px/1.15 var(--heading); color: var(--cream); letter-spacing: 0.01em; }
   .card .why { margin: -6px 0 0; color: var(--muted); font-size: 13px; }
   .field { display: flex; gap: 8px; align-items: center; }
-  .field > input { flex: 1; }
+  .field > input { flex: 1; min-width: 0; width: 0; }
   .now { font-size: 13px; color: var(--faint); }
   .now b { color: var(--ink); font-weight: 700; }
   .now code { font: 500 12px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
@@ -237,6 +237,14 @@
       <div class="pane-h"><h2>Money</h2><p>Each settled pot sets aside 10% for the buyback and 10% for backers.</p></div>
       <div class="cols">
         <div class="stack">
+          <div class="card" data-rh id="feederCard">
+            <header><h3>Mint money to the pot</h3><span class="pill">Ethereum</span></header>
+            <p class="why">Send Jordy in HAM mint money to the feeder on Ethereum. It splits it 80% pot, 10% backers, 10% buyback. The pot's share is bridged to Robinhood at 00:05 UTC once it reaches 0.005 ETH.</p>
+            <div class="now">Waiting for the pot <b id="fPot">–</b> · Backers <b id="fBackers">–</b> · Buyback <b id="fBuyback">–</b></div>
+            <div class="now">Sent in so far <b id="fTotal">–</b> · Feeder <code id="fAddr"></code></div>
+            <div class="field"><input type="number" id="feedIn" min="0" step="0.0001" value="0.009" aria-label="Amount to send in ETH"><span class="now">ETH</span><button class="btn" data-act="feed" type="button">Send to the pot</button></div>
+            <div class="status" role="status"></div>
+          </div>
           <div class="card">
             <header><h3>Entry fee</h3></header>
             <p class="why">What one recorded run costs. It all goes into that day's pot.</p>

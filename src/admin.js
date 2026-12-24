@@ -4,7 +4,7 @@
 // Works with both game contracts: HamDailyRun (Aurora, the free test) and HamRobinhood (the paid game). Cards
 // marked data-rh only show for HamRobinhood, data-daily only for HamDailyRun.
 import { BrowserProvider, JsonRpcProvider, Contract, formatEther, parseEther, formatUnits, parseUnits, verifyMessage, isAddress, getAddress, ZeroAddress } from 'ethers';
-import { CHAIN, CHAINS, CHAIN_KEY, setChain, FIELDS, DEFAULTS } from './config.js';
+import { CHAIN, CHAINS, CHAIN_KEY, setChain, FIELDS, DEFAULTS, FEEDER, PFP } from './config.js';
 import { generateMaze, dailySeed } from './maze.js';
 import { pickProvider } from './wallet.js';
 
@@ -114,7 +114,7 @@ function open() {
   $('ownerLine').textContent = owner ? `Owner ${short(owner)}${owner === account ? ' (you)' : ''}` : '';
   $('contractIn').value = contractAddr || '';
   show(location.hash.slice(1));
-  refresh();
+  refresh(); refreshFeeder();
 }
 
 // ── maze settings ───────────────────────────────────────────────────────────
@@ -303,6 +303,7 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
       case 'settle': return send(st, 'Pay out yesterday', async (c) => c.settle((await c.currentDay()) - 1n));
       case 'boosters': return send(st, 'Point boosters', async (c) => c.setBoosters(await parseBoosters($('boostIn').value)));
       case 'withdraw': return send(st, 'Send the shares', (c) => c.withdrawTreasury());
+      case 'feed': return feed(st);
       case 'art': return send(st, 'Score art', (c) => c.setScoreArt(addr('artIn')));
       case 'lockArt':
         if (!confirm('Lock the Score art for good? It can never be changed after this.')) return;
@@ -310,6 +311,42 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
     }
   } catch (e) { say(st, e.message, 'bad'); }
 }));
+
+// ── mint money to the pot (HamPotFeeder on Ethereum) ───────────────────────
+const FEEDER_ABI = ['function unsplit() view returns (uint256)', 'function potOwed() view returns (uint256)', 'function backersOwed() view returns (uint256)',
+  'function buybackOwed() view returns (uint256)', 'function totalIn() view returns (uint256)', 'function BACKERS_END() view returns (uint256)'];
+const ethRpc = new JsonRpcProvider(PFP.rpc, 1, { staticNetwork: true });
+async function refreshFeeder() {
+  if (!RH) return;
+  $('fAddr').innerHTML = `<a href="https://etherscan.io/address/${FEEDER}" target="_blank" rel="noopener">${short(FEEDER)}</a>`;
+  try {
+    const f = new Contract(FEEDER, FEEDER_ABI, ethRpc);
+    const [un, pot, bk, bb, tot, end] = await Promise.all([f.unsplit(), f.potOwed(), f.backersOwed(), f.buybackOwed(), f.totalIn(), f.BACKERS_END()]);
+    // count ETH that arrived but isn't split yet as it will be split
+    const backersOn = BigInt(Math.floor(Date.now() / 1000)) < end;
+    const nb = backersOn ? un / 10n : 0n, nbb = un / 10n;
+    $('fPot').innerHTML = eth(pot + un - nb - nbb); $('fBackers').innerHTML = eth(bk + nb); $('fBuyback').innerHTML = eth(bb + nbb);
+    $('fTotal').innerHTML = eth(tot + un);
+  } catch { $('fPot').textContent = 'couldn’t read'; }
+}
+async function feed(st) {
+  const v = String($('feedIn').value || '').trim();
+  let amount; try { amount = parseEther(v); } catch { return say(st, 'Enter an amount in ETH.', 'bad'); }
+  if (amount <= 0n) return say(st, 'Enter an amount in ETH.', 'bad');
+  if (!provider) return say(st, 'Connect the owner wallet first.', 'bad');
+  try {
+    say(st, 'Switch your wallet to Ethereum…');
+    await provider.send('wallet_switchEthereumChain', [{ chainId: '0x1' }]);
+    const s = await new BrowserProvider(await pickProvider(), 'any').getSigner();
+    say(st, `Confirm sending ${formatEther(amount)} ETH to the feeder in your wallet…`);
+    const tx = await s.sendTransaction({ to: FEEDER, value: amount });
+    say(st, 'Waiting for the transaction on Ethereum…');
+    await tx.wait();
+    say(st, `Sent ${formatEther(amount)} ETH. The pot's share goes to Robinhood at the next 00:05 UTC run.`, 'ok');
+    refreshFeeder();
+  } catch (e) { say(st, `Didn't go through: ${e.shortMessage || e.reason || e.message}`, 'bad'); }
+  finally { try { await provider.send('wallet_switchEthereumChain', [{ chainId: CHAIN_HEX }]); } catch {} }
+}
 
 // ── start ───────────────────────────────────────────────────────────────────
 for (const [k, ch] of Object.entries(CHAINS)) $('chainSel').add(new Option(ch.name, k, false, k === CHAIN_KEY));
