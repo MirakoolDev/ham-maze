@@ -289,6 +289,19 @@ if (chain.enabled() && !OFFCHAIN) {
   refreshPot();
 } else if (!OFFCHAIN) refreshPot();
 
+// The Score NFT the run just minted, drawn from its on-chain tokenURI, with a link to it on the explorer
+const nftLink = $q('.m-nft');
+async function showScoreNft(id) {
+  try {
+    const src = await chain.scoreImage(id);
+    if (!src) return;
+    nftLink.querySelector('img').src = src;
+    nftLink.querySelector('small').textContent = `ham3d.fun Results #${id} · in your wallet`;
+    if (chain.info.explorer) nftLink.href = `${chain.info.explorer}/token/${chain.info.contract}/instance/${id}`; else nftLink.removeAttribute('href');
+    nftLink.hidden = false;
+  } catch {}
+}
+
 async function recordRun() {
   retrySubmit.hidden = true;
   try {
@@ -303,6 +316,7 @@ async function recordRun() {
         : ` (counts as ${out.boosted.toLocaleString('en-US')}${out.boosted < pendingSigned.points ? `: run ${pendingSigned.attempt + 1} today keeps less` : ' with your boost'})`;
       setStatus(runStatus, `Recorded on ${chain.info.name}: ${pendingSigned.points.toLocaleString('en-US')} points${counted}. Your Score is No. ${out.tokenId}.`, 'ok');
       ticket = null; pendingSigned = null; potBtn.textContent = 'Play for the pot'; refreshPot();
+      showScoreNft(out.tokenId);
       return;
     }
     setStatus(runStatus, `The referee signed ${pendingSigned.points.toLocaleString('en-US')} points. Confirm in your wallet to record them on ${chain.info.name}…`);
@@ -457,7 +471,7 @@ function showStreak() {
 showStreak();
 function resetShare() {
   if (shareUrl) URL.revokeObjectURL(shareUrl);
-  shareUrl = null; shareBox.hidden = true; shareImg.hidden = true; shareLinks.hidden = true;
+  shareUrl = null; shareBox.hidden = true; nftLink.hidden = true; shareImg.hidden = true; shareLinks.hidden = true;
   shareBtn.disabled = false; shareBtn.textContent = 'Share your run';
 }
 /** A frame of the maze from the title screen's orbit: the view everyone already sees, so no route is given away. */

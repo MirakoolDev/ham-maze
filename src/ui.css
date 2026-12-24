@@ -541,3 +541,13 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
 .m-title .m-steps li { font-size: 15px; line-height: 1.35; color: var(--bone); }
 .m-title .m-steps svg { width: 18px; height: 18px; margin-top: 1px; opacity: .85; }
 .m-title .m-links { margin-top: 20px; }
+
+/* the Score NFT a recorded run minted, on the debrief card */
+.m-nft { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 10px; border-radius: 12px; text-decoration: none; color: var(--bone);
+  background: rgba(42, 39, 51, .3); box-shadow: inset 0 0 0 1px rgba(255, 250, 242, .12); }
+.m-nft[hidden] { display: none; }
+.m-nft img { flex: none; width: 84px; height: 84px; border-radius: 8px; display: block; }
+.m-nft span { display: grid; gap: 4px; min-width: 0; }
+.m-nft b { font: 600 15px/1.2 var(--f-label); color: var(--cream); }
+.m-nft small { font: 500 12px/1.3 var(--f-label); color: var(--bone-dim); }
+a.m-nft[href]:hover { box-shadow: inset 0 0 0 1px rgba(255, 250, 242, .35); }
