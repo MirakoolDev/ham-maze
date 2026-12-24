@@ -58,6 +58,8 @@ if (dev) {
   fs.mkdirSync('dist/pfp/meta', { recursive: true });
   JSON.parse(fs.readFileSync('assets/pfp-meta.json', 'utf8')).forEach((m, row) => fs.writeFileSync(`dist/pfp/meta/${row}.json`,
     JSON.stringify({ ...m, image: m.image.replace(/^ipfs:\/\/[^/]+\//, 'https://www.ham3d.fun/pfp/img/') })));
+  // small thumbnails of every polaroid (96 px webp, ~5 KB) for the lobby's polaroid list: <row as 4 digits>.webp
+  fs.cpSync('assets/pfp-thumbs', 'dist/pfp/thumb', { recursive: true });
   // claude.ai artifact: the host supplies the document skeleton, so drop ours.
   const artifact = full
     .replace(/<!doctype html>\s*|<\/?html[^>]*>\s*|<\/?head>\s*|<\/?body>\s*/gi, '')

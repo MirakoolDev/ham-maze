@@ -196,6 +196,18 @@ export function createLobby({ seed, crates, sentries, rollers }) {
       const what = !p.revealed ? (dev[p.id] ? 'Developing…' : 'Sealed · tap to develop') : p.perk && p.perk !== 'None' ? p.perk : (p.traits && p.traits.Outfit) || '';
       b.innerHTML = '<i></i><b></b><span></span>';
       b.children[1].textContent = `No. ${p.id}`;
+      // her photo in the chip (the outfit colour shows until it loads); a sealed one shows the cover
+      const got = p.revealed ? img[p.id] : [PFP.cover];
+      const row = Array.isArray(got) && /(\d{4})\.png$/.exec(got[0] || '');
+      const urls = row ? [`/pfp/thumb/${row[1]}.webp`] : got;
+      if (Array.isArray(urls)) {
+        const ph = document.createElement('img'); ph.alt = ''; ph.decoding = 'async'; ph.loading = 'lazy';
+        let k = 0; ph.onerror = () => { if (++k < urls.length) ph.src = urls[k]; else ph.remove(); };
+        ph.onload = () => ph.classList.add('on'); ph.src = urls[0]; b.firstElementChild.append(ph);
+      } else if (p.revealed && !urls && imageOf) {
+        img[p.id] = 'loading';
+        imageOf(p).then((u) => { img[p.id] = u && u.length ? u : null; paintPolaroids(); }).catch(() => { img[p.id] = null; });
+      }
       b.lastElementChild.textContent = what;
       b.title = p.revealed && p.traits ? Object.entries(p.traits).filter(([, v]) => v && v !== 'None').map(([k, v]) => `${k}: ${v}`).join(' · ')
         : 'Still sealed. Develop (reveal) it in the card above.';
