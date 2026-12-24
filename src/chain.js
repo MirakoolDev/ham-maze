@@ -2,7 +2,7 @@
 //   daily (HamDailyRun):    enter (pay the fee), play, the referee checks the run, submitRun records it.
 //   robinhood (HamRobinhood): play first, the referee checks the run, then one playRun call pays the fee (or uses
 //                           a holder's free run), mints the Score NFT and ranks it.
-import { BrowserProvider, JsonRpcProvider, Contract, formatEther, isAddress, getAddress, ZeroAddress } from 'ethers';
+import { BrowserProvider, JsonRpcProvider, Contract, formatEther, parseEther, isAddress, getAddress, ZeroAddress } from 'ethers';
 import { CHAIN, CHAIN_KEY, FLOW, PFP, FEEDER } from './config.js';
 import { pickProvider } from './wallet.js';
 
@@ -24,6 +24,7 @@ const ABI = [
 ];
 const RH_ABI = [
   'function entryFee() view returns (uint256)',
+  'function fundPot(uint256 day) payable',
   'function currentDay() view returns (uint256)',
   'function dayInfo(uint256) view returns (uint256 pot, uint256 unclaimed, uint256 settledAt, uint256 entryCount, uint256[3] topToken, uint32[3] topPoints, uint32[3] topTime)',
   'function scores(uint256) view returns (uint64 day, address player, uint32 attempt, uint32 points, uint32 timeMs, uint32 kills, bool completed, bool holder)',
@@ -147,7 +148,8 @@ export const chain = {
     ]);
     const end = Number(backersEnd);
     return {
-      day, fee: formatEther(fee), pot: formatEther(info.pot), entries: Number(info.entryCount),
+      day, fee: fee === 0n && CHAIN.startFee ? CHAIN.startFee : formatEther(fee), payFirst: this.payAfter() && fee === 0n && !!CHAIN.startFee,
+      pot: formatEther(info.pot), entries: Number(info.entryCount),
       backersPaid: this.payAfter() && (end === 0 || day < end), backersEnd: end,
       top: await this._podium(k, info, false),
     };
@@ -323,6 +325,53 @@ export const chain = {
     return ref && isAddress(ref) ? getAddress(ref) : ZeroAddress;
   },
 
+  /** HamRobinhood pay-first: on once the contract's own entry fee is 0 (the fee is then paid before the run). */
+  async payFirst() {
+    if (!this.payAfter() || !CHAIN.startFee) return false;
+    try { return (await this.reader().entryFee()) === 0n; } catch { return false; }
+  },
+
+  async _referee(body) {
+    const res = await fetch(`${API}/api/referee`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chain: CHAIN_KEY, player: this.account, ...body }) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(out.error || `Referee answered ${res.status}`); e.status = res.status; throw e; }
+    return out;
+  },
+
+  /**
+   * HamRobinhood pay-first: open one run. A holder's free run if `free` (the pass is spent now), otherwise pay the
+   * start fee into today's pot first. Returns the ticket { id, day, attempt, pass, free, payAfter, payFirst }.
+   * Whatever happens to the run after this, the payment stays in the pot.
+   */
+  async startRun(free, onPaying) {
+    await this.connect();
+    let out;
+    if (free) out = await this._referee({ action: 'start', free: true });
+    else {
+      const k = new Contract(CHAIN.contract, RH_ABI, this.signer);
+      const day = await this.reader().currentDay();
+      const value = parseEther(CHAIN.startFee);
+      await this._checkBalance(value);
+      const tx = await k.fundPot(day, { value });
+      onPaying && onPaying();
+      await tx.wait();
+      // the referee reads the receipt from its own node, which can be a moment behind
+      for (let i = 0; ; i++) {
+        try { out = await this._referee({ action: 'start', tx: tx.hash }); break; }
+        catch (e) { if (e.status !== 402 || i >= 5) throw e; await new Promise((r) => setTimeout(r, 1500)); }
+      }
+    }
+    return { id: out.ticket, day: out.day, attempt: out.attempt, pass: out.pass, free: out.free, payAfter: true, payFirst: true, went: false };
+  },
+
+  /** Pay-first: tell the referee the run has started (the timer just started). Once per ticket. */
+  go(ticket) {
+    if (!ticket || ticket.went) return;
+    ticket.went = true;
+    const send = (n) => this._referee({ action: 'go', ticket: ticket.id }).catch(() => { if (n) setTimeout(() => send(n - 1), 1500); });
+    send(2);
+  },
+
   /**
    * HamRobinhood: a ticket for a run that is paid for at the end, { day, attempt, payAfter: true }. Nothing is
    * sent; it only connects the wallet so the referee can sign for it once the run is over.
@@ -350,7 +399,9 @@ export const chain = {
 
   /** HamRobinhood: what recording a run costs this wallet right now, in wei (0 for a holder's free run). */
   async feeNow() {
-    const [fee, perks] = await Promise.all([this.reader().entryFee(), this.perks()]);
+    const fee = await this.reader().entryFee();
+    if (fee === 0n) return 0n; // pay-first: paid before the run
+    const perks = await this.perks();
     return perks && perks.pass !== '0' ? 0n : fee;
   },
 
@@ -396,7 +447,7 @@ export const chain = {
   async check(ticket, run) {
     const res = await fetch(`${API}/api/referee`, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ chain: CHAIN_KEY, player: this.account, day: ticket.day, attempt: ticket.attempt, run }),
+      body: JSON.stringify({ chain: CHAIN_KEY, player: this.account, day: ticket.day, attempt: ticket.attempt, run, ticket: ticket.id || undefined }),
     });
     const out = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(out.error || `Referee answered ${res.status}`);

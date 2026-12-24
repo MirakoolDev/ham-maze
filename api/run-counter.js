@@ -47,3 +47,26 @@ export async function nextAttempt({ contract, day, player, onChain }) {
   memory.set(key, n);
   return n - 1;
 }
+
+// ── run tickets (pay first): small key-value helpers on the same Redis ──────────────────────
+// A key is claimed once (SET NX): that's how one payment opens one run, one pass gives one free run,
+// and one run gets one signature, even if two requests race.
+const memKv = new Map();
+async function kv(cmd) {
+  const s = store();
+  if (s) {
+    const res = await fetch(s.url, { method: 'POST', headers: { authorization: `Bearer ${s.token}`, 'content-type': 'application/json' }, body: JSON.stringify(cmd) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok || out.error) throw new CounterUnavailable(`Run store error: ${out.error || res.status}`);
+    return out.result;
+  }
+  if (process.env.VERCEL) throw new CounterUnavailable('The run store is not configured on this server');
+  const [op, key, value] = cmd;
+  if (op === 'GET') return memKv.has(key) ? memKv.get(key) : null;
+  if (op === 'SET') { if (cmd.includes('NX') && memKv.has(key)) return null; memKv.set(key, value); return 'OK'; }
+  throw new Error('kv: ' + op);
+}
+/** Set `key` only if it isn't set yet. True if this call set it. */
+export const claim = async (key, value, ttl = TTL) => (await kv(['SET', key, String(value), 'NX', 'EX', String(ttl)])) === 'OK';
+export const put = (key, value, ttl = TTL) => kv(['SET', key, String(value), 'EX', String(ttl)]);
+export const get = (key) => kv(['GET', key]);

@@ -65,7 +65,10 @@ export async function holdings(player, provider = eth()) {
  * The perks to sign into today's run for `player`. `game` is HamRobinhood (a Contract on Robinhood), used only to
  * skip passes whose free run is already spent (today for daily passes, this week for the rest).
  */
-export async function perksFor(player, game, day, provider) {
+/** The period a pass's free run belongs to: the day for daily passes, the game week (from every 7th day) for the rest. */
+export const passPeriod = (day, daily) => (daily ? `d${day}` : `w${BigInt(day) - (BigInt(day) % 7n)}`);
+
+export async function perksFor(player, game, day, provider, skip = null) {
   const p = getAddress(player);
   const h = await holdings(p, provider);
   let boostBps = h.backer ? BACKER_BOOST_BPS : 0;
@@ -79,13 +82,15 @@ export async function perksFor(player, game, day, provider) {
     ...h.pfps.filter((f) => !f.daily).map((f) => ({ key: passKey(1, f.id), daily: false })),
   ];
   const today = BigInt(day), weekStart = today - (today % 7n);
-  let pass = 0n;
+  let pass = 0n, passDaily = false;
   for (const c of candidates.slice(0, 25)) {
     const days = c.daily ? [today] : Array.from({ length: Number(today - weekStart) + 1 }, (_, i) => weekStart + BigInt(i));
     const used = await Promise.all(days.map((d) => game.freeRunUsed(d, c.key)));
-    if (!used.some(Boolean)) { pass = c.key; break; }
+    if (used.some(Boolean)) continue;
+    if (skip && await skip(c.key, c.daily)) continue; // already spent on a run that started (pay-first)
+    pass = c.key; passDaily = c.daily; break;
   }
-  return { pass, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer, polaroids: polaroidsOut(h.pfps) };
+  return { pass, passDaily, boostBps, skins: [...new Set(h.pfps.map((f) => f.skin).filter(Boolean))], guns: [...new Set(h.pfps.map((f) => f.gun).filter(Boolean))], pfps: h.pfps.length, backer: h.backer, polaroids: polaroidsOut(h.pfps) };
 }
 
 /** Each polaroid for the lobby: its id, its traits by name, and what it does in the game. */
@@ -105,7 +110,11 @@ export default async function handler(req, res) {
       return res.status(200).json({ polaroids: polaroidsOut(h.pfps), backer: h.backer });
     }
     const game = new Contract(contractFor(url.searchParams.get('chain')), RH_ABI, new JsonRpcProvider(c.rpc, c.id, { staticNetwork: true }));
-    const out = await perksFor(player, game, await game.currentDay());
+    const day = await game.currentDay(), contract = (await game.getAddress()).toLowerCase();
+    const { get } = await import('./run-counter.js');
+    // pay-first: a pass spent on a run that started (not recorded yet) isn't free any more
+    const skip = async (key, daily) => { try { return (await get(`ham:free:${contract}:${passPeriod(day, daily)}:${key}`)) !== null; } catch { return false; } };
+    const out = await perksFor(player, game, day, undefined, skip);
     res.status(200).json({ ...out, pass: out.pass.toString() });
   } catch (e) {
     res.status(500).json({ error: e.shortMessage || e.message || 'Perks error' });

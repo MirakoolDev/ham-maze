@@ -8,9 +8,9 @@
 // 'daily' is HamDailyRun (pay to enter, play, then submit the score); 'robinhood' is HamRobinhood (play first,
 // then one playRun call pays, mints the Score and ranks it). `dev` chains never show in the chain picker.
 export const CHAINS = {
-  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood' },
+  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood', startFee: '0.0003' },
   // a local anvil running HamRobinhood, for testing: ?chain=local&contract=0x... (the referee reads HAM_CONTRACT_LOCAL)
-  local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', testnet: true, dev: true },
+  local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', startFee: '0.0003', testnet: true, dev: true },
 };
 export const DEFAULT_CHAIN = 'robinhood';
 // The backers' 10%: HamBackers shares it evenly between the FundingWorks backer passes (ids 1..passes), one copy

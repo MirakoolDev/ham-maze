@@ -206,7 +206,7 @@ function complete() {
 let ticket = null, lastRun = null, pendingSigned = null;
 const $q = (s) => document.querySelector(s);
 const OFFCHAIN = CFG.preview || CFG.practice; // admin previews and /practice never touch the chain
-const potBox = $q('.m-pot'), potBtn = $q('[data-act="play-pot"]'), practiceBtn = $q('[data-act="deploy"]');
+const retryBtn = $q('[data-act="retry"]'), potBox = $q('.m-pot'), potBtn = $q('[data-act="play-pot"]'), practiceBtn = $q('[data-act="deploy"]');
 const powerupBox = $q('.m-powerup'), powerupK = $q('.m-powerup-k'), mintBtn = $q('[data-act="mint-powerup"]');
 const repeatNote = $q('.m-repeat');
 const titleStatus = $q('.m-title-status'), runStatus = $q('.m-run-status'), retrySubmit = $q('[data-act="submit-run"]');
@@ -242,7 +242,7 @@ async function refreshPot() {
       : `<li><span>No scores yet today. ${t.entries} run${t.entries === 1 ? '' : 's'} so far.</span></li>`;
     potBtn.textContent = `Play for the pot · ${Number(t.fee)} ETH`;
     chain.incoming().then((w) => { const el = potBox.querySelector('.m-pot-in'); el.hidden = !(w > 0); if (w > 0) el.textContent = `+${w.toFixed(4)} ETH on its way from the Jordy in HAM mint`; });
-    lobbyPot = { pot: `${Number(t.pot).toFixed(4)}<span>ETH</span>`, fee: chain.payAfter() ? `${Number(t.fee)} ETH when you record` : `${Number(t.fee)} ETH entry` };
+    lobbyPot = { pot: `${Number(t.pot).toFixed(4)}<span>ETH</span>`, fee: t.payFirst ? `${Number(t.fee)} ETH to start` : chain.payAfter() ? `${Number(t.fee)} ETH when you record` : `${Number(t.fee)} ETH entry` };
   } catch { v.textContent = 'Could not reach the chain'; }
   refreshPowerup();
   refreshRepeat();
@@ -308,8 +308,8 @@ async function recordRun() {
     if (!pendingSigned) { setStatus(runStatus, 'Checking your run with the referee…'); pendingSigned = await chain.check(ticket, lastRun); }
     if (ticket.payAfter) {
       // HamRobinhood: this one call pays the fee (or uses a holder's free run), mints the Score and ranks it
-      const fee = await chain.feeNow();
-      const pay = fee > 0n ? `pay ${formatEther(fee)} ETH and record` : 'record (your free holder run)';
+      const fee = ticket.payFirst ? 0n : await chain.feeNow();
+      const pay = ticket.payFirst ? `record (${ticket.free ? 'your free holder run' : 'already paid'})` : fee > 0n ? `pay ${formatEther(fee)} ETH and record` : 'record (your free holder run)';
       setStatus(runStatus, `The referee signed ${pendingSigned.points.toLocaleString('en-US')} points. Confirm in your wallet to ${pay} them on ${chain.info.name}…`);
       const out = await chain.playRun(pendingSigned);
       const counted = out.boosted === pendingSigned.points ? ''
@@ -369,7 +369,8 @@ function openLobby(forPot, enter) {
   }, enter, () => {});
 }
 hud.on('play-pot', () => {
-  if (ticket) { state.retries = 0; startRun(); return; } // paid already, run not finished yet
+  if (ticket && ticket.payFirst && ticket.went) ticket = null; // that paid run started, so it's spent
+  if (ticket && !pendingSigned) { state.retries = 0; startRun(); return; } // paid already, run not started yet
   openLobby(true, playPot);
 });
 async function playPot() {
@@ -379,6 +380,19 @@ async function playPot() {
     await chain.connect();
     const next = await chain.nextRun();
     if (next) repeatNote.innerHTML = repeatLine(next), repeatNote.hidden = false;
+    if (await chain.payFirst()) {
+      // HamRobinhood, pay first: the fee goes into today's pot before the maze starts, and it opens exactly one
+      // run. Dying, quitting or not recording leaves it in the pot; another try is another payment.
+      const perks = await chain.perks();
+      const free = !!perks && perks.pass !== '0';
+      const fee = (await chain.today()).fee;
+      setStatus(titleStatus, free ? 'Starting your free holder run…' : `Confirm ${fee} ETH into today's pot in your wallet…`);
+      ticket = await chain.startRun(free, () => setStatus(titleStatus, 'Paid. Waiting for the payment to land…'));
+      setStatus(titleStatus, `${ticket.free ? 'Free holder run' : 'Paid'}: run ${ticket.attempt + 1} today${ticket.attempt ? ', so your points count at a lower share' : ''}. One run per payment: it starts when you move.`, 'ok');
+      potBtn.textContent = 'Start your paid run';
+      state.retries = 0; startRun();
+      return;
+    }
     if (chain.payAfter()) {
       // HamRobinhood: nothing to pay yet. Play first; reaching the monolith offers to pay and record the run.
       ticket = await chain.ticketForLater();
@@ -396,6 +410,7 @@ async function playPot() {
 }
 function die() {
   setMode('dead'); input.unlock();
+  retryBtn.textContent = ticket && ticket.payFirst && ticket.went ? 'Back to title' : 'Retry';
   hud.dead({ time: state.elapsed, kills: enemies.kills });
   hud.show(false); hud.setScreen('dead');
 }
@@ -405,8 +420,16 @@ input.onUnlock = () => { if (state.mode === 'play') pause(); };
 input.onPause = pause;
 hud.on('deploy', () => openLobby(false, () => { state.retries = 0; startRun(); }));
 hud.on('resume', resume);
-hud.on('restart', () => { state.retries++; startRun(); });
-hud.on('retry', () => { state.retries++; startRun(); });
+// pay first: once a paid run has started, it's spent. Another try goes back to the title to pay again.
+function spentRun() {
+  if (!(ticket && ticket.payFirst && ticket.went)) return false;
+  ticket = null; pendingSigned = null; potBtn.textContent = 'Play for the pot';
+  toTitle(); refreshPot();
+  setStatus(titleStatus, 'That paid run is over, and its entry stays in the pot. Play for the pot to pay for another try.');
+  return true;
+}
+hud.on('restart', () => { if (spentRun()) return; state.retries++; startRun(); });
+hud.on('retry', () => { if (spentRun()) return; state.retries++; startRun(); });
 hud.on('again', () => { if (chain.enabled() && !OFFCHAIN) { toTitle(); refreshPot(); } else { state.retries = 0; startRun(); } });
 hud.on('quit', toTitle);
 hud.on('settings', () => settings.open('settings'));
@@ -584,7 +607,7 @@ function tick(dt, inp) {
       audio.setListener(player.pos.x, player.pos.z, player.yaw);
       audio.step(dt, moveSpeed, player.grounded);
 
-      if (!state.timerOn && player.distFromSpawn() >= 1) state.timerOn = true; // Unity: moveDistanceThreshold = 1
+      if (!state.timerOn && player.distFromSpawn() >= 1) { state.timerOn = true; if (ticket && ticket.payFirst) chain.go(ticket); } // Unity: moveDistanceThreshold = 1
       if (state.timerOn) state.elapsed += dt;
       state.sinceHurt += dt;
       if (state.sinceHurt > REGEN_DELAY && state.hp < MAX_HP) state.hp = Math.min(MAX_HP, state.hp + REGEN_RATE * dt);
