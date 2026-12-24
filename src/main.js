@@ -442,7 +442,42 @@ hud.on('restart', () => { if (spentRun()) return; state.retries++; startRun(); }
 hud.on('retry', () => { if (spentRun()) return; state.retries++; startRun(); });
 hud.on('again', () => { if (chain.enabled() && !OFFCHAIN) { toTitle(); refreshPot(); } else { state.retries = 0; startRun(); } });
 hud.on('quit', toTitle);
-hud.on('settings', () => settings.open('settings'));
+hud.on('settings', () => { paintWalletRow(); settings.open('settings'); });
+
+// ── Settings → Wallet: see which wallet is connected, switch account, change wallet, disconnect ──
+const walletRow = $q('[data-wallet-row]');
+const wq = (k) => walletRow.querySelector(`[data-wallet="${k}"]`), wNote = walletRow.querySelector('[data-f="wnote"]');
+function paintWalletRow(note = '') {
+  const on = chain.enabled() && !OFFCHAIN;
+  walletRow.hidden = !on;
+  if (!on) return;
+  const a = chain.account;
+  walletRow.querySelector('[data-f="wallet"]').textContent = a || 'Not connected';
+  wq('connect').hidden = !!a; wq('account').hidden = !a; wq('off').hidden = !a;
+  wq('app').textContent = a ? 'Change wallet' : 'Choose wallet';
+  wNote.textContent = note; wNote.hidden = !note;
+}
+async function walletChanged() {
+  paintWalletRow();
+  repeatNote.hidden = true;
+  await loadPolaroids().catch(() => {});
+  refreshPot();
+}
+async function walletAct(kind) {
+  if (ticket) { paintWalletRow('A paid run is open for this wallet. Finish it or end it first, then switch.'); return; }
+  const btns = walletRow.querySelectorAll('button');
+  btns.forEach((b) => (b.disabled = true));
+  try {
+    if (kind === 'off') chain.disconnect();
+    else if (kind === 'connect') await chain.connect();
+    else await chain.switchWallet(kind === 'app');
+    await walletChanged();
+    paintWalletRow(kind === 'off' ? 'Disconnected. Some wallets also keep a connection on their side; remove it there if you want.' : '');
+  } catch (e) { paintWalletRow(errText(e)); }
+  finally { btns.forEach((b) => (b.disabled = false)); }
+}
+walletRow.addEventListener('click', (e) => { const b = e.target.closest('[data-wallet]'); if (b) walletAct(b.dataset.wallet); });
+lobby.onWallet = () => { paintWalletRow(); settings.open('settings'); };
 hud.on('controls', () => settings.open('controls'));
 addEventListener('keydown', (e) => { if (e.code === 'Enter' && state.mode === 'title') { state.retries = 0; startRun(); } });
 

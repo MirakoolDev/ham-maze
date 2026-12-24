@@ -160,6 +160,9 @@
           <button type="button" class="btn small" data-act="close-panel">Close</button>
         </header>
         <div class="panel-b" data-pane="settings">
+          <div class="row m-wallet" data-wallet-row hidden><label>Wallet</label><div class="m-wallet-now" data-f="wallet">Not connected</div>
+            <div class="m-wallet-acts"><button type="button" class="btn small" data-wallet="connect">Connect</button><button type="button" class="btn small" data-wallet="account" hidden>Switch account</button><button type="button" class="btn small" data-wallet="app">Change wallet</button><button type="button" class="btn small" data-wallet="off" hidden>Disconnect</button></div>
+            <p class="m-wallet-note" data-f="wnote" hidden></p></div>
           <div class="row"><label id="l-q">Graphics quality</label><div class="seg" id="q-seg" role="group" aria-labelledby="l-q"></div></div>
           <div class="row"><label id="l-auto">Lower it automatically if it runs slow</label><button type="button" class="toggle" id="t-auto" aria-labelledby="l-auto" aria-pressed="true"><i></i><span>On</span></button></div>
           <div class="row"><label for="s-sens">Look sensitivity</label><div class="slider"><input id="s-sens" type="range" min="0.2" max="3" step="0.05"><output data-o="sens"></output></div></div>

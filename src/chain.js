@@ -105,6 +105,24 @@ export const chain = {
     } catch { return false; }
   },
 
+  /** Forget the connected wallet in this page (the wallet itself may keep its permission until revoked there). */
+  disconnect() {
+    const eth = this._eth;
+    if (eth) eth.request({ method: 'wallet_revokePermissions', params: [{ eth_accounts: {} }] }).catch(() => {}); // MetaMask and some others
+    this._eth = null; this.signer = null; this.account = null;
+  },
+
+  /**
+   * Switch to another account in the same wallet (the wallet shows its own account picker), or with `app`,
+   * choose a wallet again from the ones installed. Returns the new account.
+   */
+  async switchWallet(app = false) {
+    if (app || !this._eth) { this.disconnect(); this._eth = await pickProvider(true); }
+    else await this._eth.request({ method: 'wallet_requestPermissions', params: [{ eth_accounts: {} }] });
+    this.signer = null; this.account = null;
+    return this.connect();
+  },
+
   async connect() {
     if (await this._stillGood()) return this.account; // no wallet popup: already connected, right chain
     const eth = this._eth || await pickProvider();

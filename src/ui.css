@@ -107,7 +107,7 @@ body { background: var(--ink); color: var(--bone); overflow: hidden; font-family
 .h-hurt { display: none; } /* the red edge is drawn by the grade pass now */
 
 /* ---- settings / controls panel ---- */
-.panel { position: absolute; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: rgba(11, 13, 15, .95); border-left: 1px solid var(--line);
+.panel { position: absolute; z-index: 40; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); display: flex; flex-direction: column; background: rgba(11, 13, 15, .95); border-left: 1px solid var(--line);
   padding: calc(10px + var(--sat)) 0 var(--sab); z-index: 5; pointer-events: auto; }
 .panel[hidden] { display: none; }
 .panel:focus { outline: none; }
@@ -121,6 +121,9 @@ body { background: var(--ink); color: var(--bone); overflow: hidden; font-family
 .panel-b h3 { font: 600 11px/1 var(--f-label); letter-spacing: .26em; text-transform: uppercase; color: var(--steel); margin: 20px 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .panel-note { font: 400 11px/1.6 var(--f-mono); letter-spacing: .02em; color: var(--steel); margin: 14px 0 0; }
 .row { padding: 15px 0 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.m-wallet-now { font: 500 14px/1.3 var(--f-mono); color: var(--bone); word-break: break-all; }
+.m-wallet-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-wallet-note { margin: 0; font-size: 13px; line-height: 1.4; color: var(--bone-dim); }
 .row label { font: 600 13px/1 var(--f-label); letter-spacing: .2em; text-transform: uppercase; color: var(--bone); }
 .seg { display: flex; }
 .seg button { flex: 1 1 0; min-width: 0; min-height: 40px; font: 600 13px/1 var(--f-label); letter-spacing: .16em; text-transform: uppercase; color: var(--bone-dim); background: transparent; border: 1px solid rgba(232, 228, 218, .35); border-radius: 0; margin-left: -1px; padding: 1px 0 0; cursor: pointer; }

@@ -25,7 +25,7 @@ function showPicker(options) {
     const box = document.createElement('div');
     box.style.cssText = 'background:#2a2733;border-radius:16px;padding:22px;width:min(320px,90vw);box-shadow:0 20px 60px rgba(0,0,0,.5);';
     box.innerHTML = '<div style="color:#f3efe4;font-size:15px;font-weight:600;margin-bottom:4px">Choose a wallet</div>'
-      + '<div style="color:#8d89a0;font-size:12px;margin-bottom:14px">More than one is installed in this browser.</div>';
+      + `<div style="color:#8d89a0;font-size:12px;margin-bottom:14px">${options.length > 1 ? 'More than one is installed in this browser.' : 'This is the only wallet installed in this browser. To use another, install it and reload.'}</div>`;
     const list = document.createElement('div');
     list.style.cssText = 'display:flex;flex-direction:column;gap:8px;';
     for (const opt of options) {
@@ -58,10 +58,11 @@ function showPicker(options) {
  * themselves; if exactly one is found, uses it; if several, asks the user to pick; if none
  * announced (an older wallet that only sets window.ethereum), falls back to that.
  */
-export async function pickProvider() {
+export async function pickProvider(always = false) {
   await waitForAnnouncements();
   const options = [...found.values()];
-  if (options.length === 1) return options[0].provider;
+  if (options.length === 1 && !always) return options[0].provider;
+  if (options.length === 1) return showPicker(options); // "Change wallet": show the choice even with one
   if (options.length > 1) return showPicker(options);
   if (typeof window !== 'undefined' && window.ethereum) return window.ethereum;
   throw new Error('No wallet found. Install MetaMask (or another wallet) and reload the page.');

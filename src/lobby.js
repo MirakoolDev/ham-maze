@@ -345,7 +345,7 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     b.disabled = w.disabled = false; b.textContent = 'Connect a wallet to play as your polaroid'; paintWallet();
   }
   $('connect').addEventListener('click', connectNow);
-  $('wallet').addEventListener('click', () => { if (!account) connectNow(); });
+  $('wallet').addEventListener('click', () => { if (!account) connectNow(); else if (api.onWallet) api.onWallet(); });
   paintPolaroids();
 
   // ---- what's new: one line at a time ----
