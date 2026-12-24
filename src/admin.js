@@ -192,6 +192,12 @@ async function refresh() {
     setValues(Object.fromEntries(FIELDS.map((f, i) => [f.key, cfg[i]])));
     pill($('cfgSource'), next > day ? 'Change set for tomorrow' : 'On chain', next > day ? 'wait' : 'on');
     $('feeIn').value = formatEther(fee);
+    if ($('payMode')) {
+      const first = fee === 0n;
+      $('payMode').textContent = first ? 'Before the run' : `When recording · ${formatEther(fee)} ETH`;
+      document.querySelector('[data-act="payfirst"]').hidden = first;
+      document.querySelector('[data-act="payafter"]').hidden = !first;
+    }
     $('treasuryIn').value = tre;
     $('refNow').innerHTML = link(ref);
     pill($('pausedPill'), paused ? 'Paused' : 'Open', paused ? 'off' : 'on');
@@ -293,6 +299,8 @@ document.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click
   const addr = (id, allowEmpty = false) => { const v = $(id).value.trim(); if (v === '' && allowEmpty) return ZeroAddress; if (!isAddress(v)) throw new Error('That is not a valid address.'); return getAddress(v); };
   try {
     switch (b.dataset.act) {
+      case 'payfirst': return send(st, 'Pay before the run', (c) => c.setEntryFee(0n));
+      case 'payafter': return send(st, 'Pay when recording', (c) => c.setEntryFee(parseEther('0.0003')));
       case 'fee': return send(st, 'Entry fee', (c) => c.setEntryFee(parseEther(String($('feeIn').value || '0'))));
       case 'holder': return send(st, 'Holder NFT', (c) => c.setHolderToken(addr('holderIn', true)));
       case 'referee': return send(st, RH ? 'Propose referee' : 'Referee', (c) => c.setReferee(addr('refereeIn')));

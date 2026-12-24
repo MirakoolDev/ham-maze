@@ -237,6 +237,12 @@
       <div class="pane-h"><h2>Money</h2><p>Each settled pot sets aside 10% for the buyback and 10% for backers.</p></div>
       <div class="cols">
         <div class="stack">
+          <div class="card" data-rh id="payCard">
+            <header><h3>When players pay</h3><span class="pill" id="payMode">–</span></header>
+            <p class="why">Pay before the run: a pot run costs 0.0003 ETH into the pot before the maze starts, one payment opens one run, and a run that isn't recorded keeps its money in the pot. Pay when recording: players play first and only pay for runs they record.</p>
+            <div class="actions"><button class="btn primary" data-act="payfirst" type="button">Switch to pay before the run</button><button class="btn quiet" data-act="payafter" type="button">Switch to pay when recording</button></div>
+            <div class="status" role="status"></div>
+          </div>
           <div class="card" data-rh id="feederCard">
             <header><h3>Mint money to the pot</h3><span class="pill">Ethereum</span></header>
             <p class="why">Send Jordy in HAM mint money to the feeder on Ethereum. It splits it 80% pot, 10% backers, 10% buyback. The pot's share is bridged to Robinhood at 00:05 UTC once it reaches 0.005 ETH, or press Bridge now and pay the Ethereum gas yourself.</p>
@@ -248,7 +254,7 @@
           </div>
           <div class="card">
             <header><h3>Entry fee</h3></header>
-            <p class="why">What one recorded run costs. It all goes into that day's pot.</p>
+            <p class="why">What one recorded run costs. It all goes into that day's pot. 0 means players pay before the run instead (set above).</p>
             <div class="field"><input type="number" id="feeIn" min="0" max="1" step="0.0001" aria-label="Entry fee in ETH"><span class="now">ETH</span><button class="btn quiet" data-act="fee" type="button">Save</button></div>
             <div class="status" role="status"></div>
           </div>
