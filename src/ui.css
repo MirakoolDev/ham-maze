@@ -550,6 +550,9 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
   background: rgba(42, 39, 51, .3); box-shadow: inset 0 0 0 1px rgba(255, 250, 242, .12); }
 .m-nft[hidden] { display: none; }
 .m-nft img { flex: none; width: 84px; height: 84px; border-radius: 8px; display: block; }
+.m-nft-os { display: inline-block; margin-top: 8px; font-size: 13px; color: var(--bone); opacity: .75; }
+.m-nft-os:hover { opacity: 1; }
+.m-nft-os[hidden] { display: none; }
 .m-nft span { display: grid; gap: 4px; min-width: 0; }
 .m-nft b { font: 600 15px/1.2 var(--f-label); color: var(--cream); }
 .m-nft small { font: 500 12px/1.3 var(--f-label); color: var(--bone-dim); }

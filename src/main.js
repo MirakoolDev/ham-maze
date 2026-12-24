@@ -297,7 +297,7 @@ if (chain.enabled() && !OFFCHAIN) {
 } else if (!OFFCHAIN) refreshPot();
 
 // The Score NFT the run just minted, drawn from its on-chain tokenURI, with a link to it on the explorer
-const nftLink = $q('.m-nft');
+const nftLink = $q('.m-nft'), nftOs = $q('.m-nft-os');
 async function showScoreNft(id) {
   try {
     const src = await chain.scoreImage(id);
@@ -306,6 +306,7 @@ async function showScoreNft(id) {
     nftLink.querySelector('small').textContent = `ham3d.fun Results #${id} · in your wallet`;
     if (chain.info.explorer) nftLink.href = `${chain.info.explorer}/token/${chain.info.contract}/instance/${id}`; else nftLink.removeAttribute('href');
     nftLink.hidden = false;
+    nftOs.hidden = !chain.info.opensea;
   } catch {}
 }
 
@@ -539,7 +540,7 @@ function showStreak() {
 showStreak();
 function resetShare() {
   if (shareUrl) URL.revokeObjectURL(shareUrl);
-  shareUrl = null; shareBox.hidden = true; nftLink.hidden = true; shareImg.hidden = true; shareLinks.hidden = true;
+  shareUrl = null; shareBox.hidden = true; nftLink.hidden = true; nftOs.hidden = true; shareImg.hidden = true; shareLinks.hidden = true;
   shareBtn.disabled = false; shareBtn.textContent = 'Share your run';
 }
 /** A frame of the maze from the title screen's orbit: the view everyone already sees, so no route is given away. */

@@ -8,7 +8,7 @@
 // 'daily' is HamDailyRun (pay to enter, play, then submit the score); 'robinhood' is HamRobinhood (play first,
 // then one playRun call pays, mints the Score and ranks it). `dev` chains never show in the chain picker.
 export const CHAINS = {
-  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood', startFee: '0.0006' },
+  robinhood: { id: 4663, name: 'Robinhood Chain', rpc: 'https://rpc.mainnet.chain.robinhood.com', explorer: 'https://explorer.chain.robinhood.com', contract: '0xC2A22223AE0baC801FF36227f6Cf35D433b72545', fromBlock: 144849207, powerup: '', flow: 'robinhood', startFee: '0.0006', opensea: 'https://opensea.io/collection/ham3d-fun-results' },
   // a local anvil running HamRobinhood, for testing: ?chain=local&contract=0x... (the referee reads HAM_CONTRACT_LOCAL)
   local: { id: 31337, name: 'Local test chain', rpc: 'http://127.0.0.1:8545', explorer: '', contract: '', powerup: '', flow: 'robinhood', startFee: '0.0006', testnet: true, dev: true },
 };

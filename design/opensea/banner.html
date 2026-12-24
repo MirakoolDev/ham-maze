@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ham3d.fun Results banner</title>
+<!-- OpenSea banner for the ham3d.fun Results collection (2500x1042, 12:5). Real Score art from design/nft/ham-art.js.
+     Everything that matters sits in the middle band (y 190-850) so OpenSea's wide crop keeps it.
+     Render: node design/opensea/render.mjs -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=block">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 2500px; height: 1042px; overflow: hidden; }
+  body { font-family: Jost, 'Century Gothic', Futura, sans-serif; color: #24212c;
+    background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); position: relative; }
+  .txt { position: absolute; left: 150px; top: 240px; width: 820px; }
+  .k { font-size: 22px; font-weight: 500; letter-spacing: .3em; text-transform: uppercase; opacity: .7; }
+  h1 { margin-top: 26px; font-weight: 300; font-size: 128px; line-height: 1.0; letter-spacing: -.01em; }
+  .lede { margin-top: 34px; font-size: 32px; line-height: 1.45; color: rgba(36,33,44,.8); width: 740px; }
+  .foot { position: absolute; left: 150px; top: 790px; font-size: 22px; font-weight: 500; letter-spacing: .3em; text-transform: uppercase; }
+  .foot span { opacity: .6; font-weight: 400; }
+  .row { position: absolute; left: 1000px; right: 110px; top: 190px; height: 660px; display: flex; align-items: center; justify-content: center; gap: 30px; }
+  .row figure { flex: none; width: 320px; border-radius: 16px; overflow: hidden; background: #fffaf2;
+    box-shadow: 0 40px 80px rgba(60,50,80,.18), 0 8px 20px rgba(60,50,80,.1); }
+  .row figure:nth-child(odd) { transform: translateY(-44px); }
+  .row figure:nth-child(even) { transform: translateY(44px); }
+  .row img { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+  <div class="txt">
+    <p class="k">HAM &middot; Robinhood Chain</p>
+    <h1>ham3d.fun<br>Results</h1>
+    <p class="lede">Every run of the daily maze, minted as it ended. Sealed while the day is live, developed after 00:00 UTC.</p>
+  </div>
+  <p class="foot">One maze a day <span>&nbsp;&middot;&nbsp; ham3d.fun</span></p>
+  <div class="row" id="row"></div>
+<script src="../nft/ham-art.js"></script>
+<script>
+  const A = window.HAMArt;
+  // four recent days, each in a different room, two found and two lost
+  const shapes = [
+    { points: 4908, sec: 74, kills: 3, completed: true }, { points: 1592, sec: 61, kills: 1, completed: false },
+    { points: 6120, sec: 52, kills: 5, completed: true }, { points: 2240, sec: 88, kills: 4, completed: false },
+  ];
+  const runs = [], seen = new Set();
+  for (let i = 0; runs.length < 4 && i < 120; i++) {
+    const d = new Date(Date.UTC(2026, 11, 23) - i * 86400e3), seed = A.seedFromDate(d), room = A.roomOf(seed);
+    const name = typeof room === 'object' ? room.name : String(room);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    runs.push({ ...shapes[runs.length], d: d.toISOString().slice(0, 10), tokenId: [1, 37, 58, 112][runs.length] });
+  }
+  for (const r of runs) {
+    const seed = A.seedFromDate(new Date(r.d + 'T00:00:00Z'));
+    const svg = A.scoreSVG({ seed, uid: 'b' + r.tokenId, tokenId: r.tokenId, points: r.points, timeMs: r.sec * 1000, kills: r.kills, completed: r.completed, sealed: false });
+    const f = document.createElement('figure');
+    f.innerHTML = `<img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="">`;
+    document.getElementById('row').append(f);
+  }
+</script>
+</body>
+</html>

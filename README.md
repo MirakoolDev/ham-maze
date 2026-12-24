@@ -12,7 +12,7 @@ HAM runs on **Robinhood Chain** (chain 4663). It went live there on 23 December 
 
 | Contract | Address | What it does |
 | --- | --- | --- |
-| `HamRobinhood` | [`0xC2A22223AE0baC801FF36227f6Cf35D433b72545`](https://explorer.chain.robinhood.com/address/0xC2A22223AE0baC801FF36227f6Cf35D433b72545) | The daily maze: entry fees, the pot, prizes, the "ham3d.fun Results" Score NFTs (HAMRESULTS), streaks |
+| `HamRobinhood` | [`0xC2A22223AE0baC801FF36227f6Cf35D433b72545`](https://explorer.chain.robinhood.com/address/0xC2A22223AE0baC801FF36227f6Cf35D433b72545) | The daily maze: entry fees, the pot, prizes, the "ham3d.fun Results" Score NFTs (HAMRESULTS, [on OpenSea](https://opensea.io/collection/ham3d-fun-results)), streaks |
 | `HamPoints` | [`0x933Ad45E620D7145a156de08DDdbF418B655ab79`](https://explorer.chain.robinhood.com/address/0x933Ad45E620D7145a156de08DDdbF418B655ab79) | HAM Points (HAMP), minted after each run and not transferable |
 | `HamScoreArt` | [`0xfbFd1aAE9aA79a55328A426d91F97374250AC637`](https://explorer.chain.robinhood.com/address/0xfbFd1aAE9aA79a55328A426d91F97374250AC637) | Draws each Score NFT on chain |
 | `HamBackers` | [`0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f`](https://explorer.chain.robinhood.com/address/0x963D7EFB994821DBD30F0a5FCFE37F2642cA901f) | Shares the backers' 10% of every pot evenly between the 7 FundingWorks passes, through 4 June 2027 |
