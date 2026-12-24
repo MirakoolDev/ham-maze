@@ -321,7 +321,7 @@ function demoApi() {
       all.push({ day: d, player: w, token: ++token, timeMs, points: Math.floor(found ? 5200 + (190000 - timeMs) / 40 + rnd() * 900 : 900 + rnd() * 2600) });
     }
   }
-  const potOf = (d) => (all.filter((r) => r.day === d).length * 0.0003 + (d === T ? 0.012 : 0.009)).toFixed(4);
+  const potOf = (d) => (all.filter((r) => r.day === d).length * 0.0006 + (d === T ? 0.012 : 0.009)).toFixed(4);
   const podium = (d) => {
     const best = new Map();
     for (const r of all.filter((x) => x.day === d)) if (!best.has(r.player) || r.points > best.get(r.player).points) best.set(r.player, r);
@@ -334,7 +334,7 @@ function demoApi() {
     return { day: d, pot: potOf(d), entries: all.filter((r) => r.day === d).length, settled, settledAt: settled ? settledAt : 0, top, backersPaid: true };
   };
   return {
-    today: async () => ({ day: T, fee: '0.0003', pot: potOf(T), entries: all.filter((r) => r.day === T).length, top: podium(T), backersPaid: true }),
+    today: async () => ({ day: T, fee: '0.0006', pot: potOf(T), entries: all.filter((r) => r.day === T).length, top: podium(T), backersPaid: true }),
     pastDays: async (before, count) => Array.from({ length: count }, (_, i) => dayObj(before - 1 - i)),
     runs: async (ds) => all.filter((r) => !ds || ds.includes(r.day)),
     settlements: async (ds) => Array.from({ length: 12 }, (_, i) => T - 2 - i).filter((d) => !ds || ds.includes(d))

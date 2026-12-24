@@ -41,7 +41,7 @@ On Ethereum:
 
 ### How a pot run works (Robinhood Chain)
 
-1. **Pay first.** Press *Play for the pot*. Your wallet sends 0.0003 ETH into today's pot with `fundPot(today)` before the maze starts. A holder's free run (a polaroid once a game week, a backer pass or Home key once a day) skips the payment.
+1. **Pay first.** Press *Play for the pot*. Your wallet sends 0.0006 ETH (`startFee` in `src/config.js`) into today's pot with `fundPot(today)` before the maze starts. A holder's free run (a polaroid once a game week, a backer pass or Home key once a day) skips the payment.
 2. **One payment, one run.** `/api/referee` (`action: 'start'`) reads that payment's receipt, spends it and opens one run (a ticket) with your next attempt number for the day. The same payment can't open a second run. The run is spent once you move: dying, quitting or never recording leaves the fee in the pot, and another try is another payment.
 3. **Play.** Reach the monolith, die, or stop with *End run, keep my score* in the pause menu. The game tells the referee when the timer starts (`action: 'go'`).
 4. **Referee.** The game sends the finished run. The referee rebuilds the day's maze from the seed and the on-chain settings, rejects impossible runs, checks that the run's time matches the real time since it started (pauses up to 5 minutes are allowed), and signs the points. It signs each ticket once; asking again returns the same result.
@@ -79,7 +79,7 @@ Speed (up to 12,000) + route (up to 2,000 for walking the shortest way) + 400 pe
 - `node api/dev.mjs`: local referee on http://localhost:5174 (reads `REFEREE_KEY` from `.env.local`, which is never committed)
 - `npm run build`: single-file build in `dist/` (`index.html`, `admin.html`, and `artifact.html` for Claude artifacts)
 
-Practice runs need no wallet. To play for the pot you need a wallet on Robinhood Chain with a little ETH (0.0003 a run plus gas). For local testing, `anvil` plus the `local` chain in `src/config.js` works the same way.
+Practice runs need no wallet. To play for the pot you need a wallet on Robinhood Chain with a little ETH (0.0006 a run plus gas). For local testing, `anvil` plus the `local` chain in `src/config.js` works the same way.
 
 ### Deploy the contract
 

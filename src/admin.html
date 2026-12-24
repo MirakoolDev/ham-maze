@@ -239,7 +239,7 @@
         <div class="stack">
           <div class="card" data-rh id="payCard">
             <header><h3>When players pay</h3><span class="pill" id="payMode">–</span></header>
-            <p class="why">Pay before the run: a pot run costs 0.0003 ETH into the pot before the maze starts, one payment opens one run, and a run that isn't recorded keeps its money in the pot. Pay when recording: players play first and only pay for runs they record.</p>
+            <p class="why">Pay before the run: a pot run costs <b data-start-fee>0.0006</b> ETH into the pot before the maze starts, one payment opens one run, and a run that isn't recorded keeps its money in the pot. Pay when recording: players play first and only pay for runs they record. The pay-first price is set in the site's code (<code>startFee</code> in src/config.js); ask for a change and it goes live with the next deploy.</p>
             <div class="actions"><button class="btn primary" data-act="payfirst" type="button">Switch to pay before the run</button><button class="btn quiet" data-act="payafter" type="button">Switch to pay when recording</button></div>
             <div class="status" role="status"></div>
           </div>
