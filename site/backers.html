@@ -85,6 +85,26 @@
   .fig b { display: block; font: 900 26px/1.2 var(--heading); color: var(--cream); margin-top: 6px; overflow-wrap: anywhere; }
   .fig b small { font: 600 13px/1 var(--display); color: var(--muted); margin-left: 4px; }
   @media (max-width: 560px) { .figs { grid-template-columns: 1fr; } .share { padding: 22px 18px; } }
+  /* where the money goes: the day's pot and the Jordy mint, each as one bar sized by its split */
+  .flows { margin-top: 28px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); padding: 28px; }
+  .flows h2 { font: 900 clamp(28px, 4.4vw, 40px)/1.02 var(--heading); color: var(--cream); margin: 0 0 12px; text-wrap: balance; }
+  .flows > p { color: var(--muted); margin: 0; max-width: 58ch; }
+  .flow { margin-top: 28px; }
+  .flow-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+  .flow-h h3 { font: 800 19px/1.2 var(--display); color: var(--ink); margin: 0; }
+  .flow-h span { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
+  .bar { display: flex; height: 36px; margin-top: 12px; border-radius: 10px; overflow: hidden; gap: 2px; }
+  .bar i { display: grid; place-items: center; min-width: 0; font: 700 12px/1 var(--display); font-style: normal; color: var(--bg);
+    background: color-mix(in srgb, var(--cream) var(--a, 70%), var(--surface)); }
+  .bar i.bk { background: var(--signal); }
+  .bar i.lo { color: var(--ink); }
+  .legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 20px; }
+  .legend li { display: grid; grid-template-columns: 46px 1fr; gap: 10px; align-items: baseline; font-size: 14px; color: var(--muted); min-width: 0; }
+  .legend b { font: 900 17px/1 var(--heading); color: var(--cream); }
+  .legend li.bk b, .legend li.bk strong { color: var(--signal); }
+  .legend strong { color: var(--ink); font-weight: 700; }
+  .flows .fine { margin: 24px 0 0; font-size: 13px; color: var(--faint); max-width: 64ch; }
+  @media (max-width: 560px) { .flows { padding: 22px 18px; } .bar i { font-size: 0; } }
   .mine { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
   .mine .msg { color: var(--muted); flex: 1 1 260px; min-width: 0; }
   .mine .msg b { color: var(--ink); }
@@ -126,7 +146,7 @@
 
     <section class="share" aria-labelledby="shareH">
       <h2 id="shareH">The backers' 10%.</h2>
-      <p>Until June 4, 2027, every HAM pot and every Jordy in HAM mint sets aside 10% for the backers. It's split evenly between the passes and sent to each pass's holder once a day, so there's nothing you have to do. If you'd rather not wait, send yours now.</p>
+      <p>Until June 4, 2027, every HAM pot and every Jordy in HAM mint sets aside 10% for the backers. It's split evenly between the passes and sent to each pass's holder automatically, so there's nothing you have to do. If you'd rather not wait, send yours now.</p>
       <div class="figs">
         <div class="fig"><span>Each pass, so far</span><b id="fEach">–</b></div>
         <div class="fig"><span>From the game</span><b id="fRh">–</b></div>
@@ -139,6 +159,40 @@
         <button class="btn quiet" id="sendEth" type="button" hidden>Send mine on Ethereum</button>
       </div>
       <p class="status" id="status" role="status"></p>
+    </section>
+
+    <section class="flows" aria-labelledby="flowsH">
+      <h2 id="flowsH">Where the money goes.</h2>
+      <p>HAM has two sources of money, and each splits the same way every time, written into its contract.</p>
+
+      <div class="flow">
+        <div class="flow-h"><h3>The daily pot</h3><span>Every run's entry fee &middot; Robinhood Chain</span></div>
+        <div class="bar" aria-hidden="true">
+          <i style="flex: 40; --a: 92%">40%</i><i style="flex: 20; --a: 74%">20%</i><i style="flex: 10; --a: 58%">10%</i><i class="bk" style="flex: 10">10%</i><i class="lo" style="flex: 10; --a: 40%">10%</i><i class="lo" style="flex: 10; --a: 26%">10%</i>
+        </div>
+        <ul class="legend">
+          <li><b>40%</b><span><strong>First place</strong>, the day's best Score</span></li>
+          <li><b>20%</b><span><strong>Second place</strong></span></li>
+          <li><b>10%</b><span><strong>Third place</strong></span></li>
+          <li class="bk"><b>10%</b><span><strong>Backers</strong>, split between the 7 passes</span></li>
+          <li><b>10%</b><span><strong>Buyback</strong> of $PFWA; holder bonuses and referrals come from here</span></li>
+          <li><b>10%</b><span><strong>Tomorrow's pot</strong>, rolled over</span></li>
+        </ul>
+      </div>
+
+      <div class="flow">
+        <div class="flow-h"><h3>The Jordy in HAM mint</h3><span>Every polaroid minted &middot; Ethereum</span></div>
+        <div class="bar" aria-hidden="true">
+          <i style="flex: 80; --a: 92%">80%</i><i class="bk" style="flex: 10">10%</i><i class="lo" style="flex: 10; --a: 40%">10%</i>
+        </div>
+        <ul class="legend">
+          <li><b>80%</b><span><strong>Into the pot</strong>, sent across to Robinhood, where it splits as above</span></li>
+          <li class="bk"><b>10%</b><span><strong>Backers</strong>, split between the 7 passes</span></li>
+          <li><b>10%</b><span><strong>Buyback</strong> of $PFWA</span></li>
+        </ul>
+      </div>
+
+      <p class="fine">The backers' share runs until June 4, 2027. After that it goes into the pot instead. Mint money is moved once at least 0.005 ETH has built up, so gas never eats into small amounts.</p>
     </section>
 
     <p class="note">Names come from each holder's ENS name. To change how yours appears, message <a href="https://x.com/playHAM3D" target="_blank" rel="noopener">@playHAM3D</a>.</p>
