@@ -6,9 +6,30 @@
 <title>HAM Maze</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="favicon-180.png">
+<!-- the loading screen: plain CSS in the head so it paints from the first byte, before the (large) game script arrives -->
+<style>
+  #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; overflow: hidden;
+    background: linear-gradient(180deg, #a9c0e2 0%, #c6d4ea 55%, #e9dfe0 100%); color: #2a2733;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; transition: opacity .6s ease, visibility .6s; }
+  #boot.gone { opacity: 0; visibility: hidden; }
+  #boot .bt { display: grid; justify-items: center; gap: 0; transform: translateY(-2vh); }
+  #boot .mono { position: relative; width: 46px; height: 34vh; max-height: 260px; min-height: 150px; border-radius: 3px;
+    background: linear-gradient(180deg, rgba(255,170,120,.95), rgba(255,106,40,.92)); box-shadow: 0 0 60px 18px rgba(255,120,60,.42), 0 0 140px 40px rgba(255,150,110,.25);
+    animation: boot-glow 1.8s ease-in-out infinite; }
+  #boot .mono::after { content: ''; position: absolute; left: -46px; right: -46px; bottom: -14px; height: 14px; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(255,255,255,.85), rgba(255,255,255,0)); }
+  #boot .name { margin-top: 44px; font-weight: 600; font-size: 22px; letter-spacing: .42em; padding-left: .42em; }
+  #boot .sub { margin-top: 10px; font-size: 12px; letter-spacing: .3em; padding-left: .3em; text-transform: uppercase; opacity: .62; }
+  #boot .bar { margin-top: 28px; width: 160px; height: 2px; border-radius: 2px; background: rgba(42,39,51,.14); overflow: hidden; }
+  #boot .bar i { display: block; width: 40%; height: 100%; background: #f2611b; border-radius: 2px; animation: boot-run 1.2s ease-in-out infinite; }
+  @keyframes boot-glow { 50% { box-shadow: 0 0 80px 26px rgba(255,120,60,.55), 0 0 170px 50px rgba(255,150,110,.3); } }
+  @keyframes boot-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { #boot .mono, #boot .bar i { animation: none; } }
+</style>
 <!--CSS-->
 </head>
 <body>
+<div id="boot" role="status" aria-live="polite"><div class="bt"><div class="mono"></div><div class="name">HAM</div><div class="sub">Loading today&rsquo;s maze</div><div class="bar"><i></i></div></div></div>
 <div id="app">
   <canvas id="view" tabindex="0"></canvas>
   <div id="ui">

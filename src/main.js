@@ -523,8 +523,17 @@ function watchPerf(raw) {
   }
 }
 
+// the loading screen (index.html) fades once the first frame of the maze is drawn
+let booted = false;
+function bootDone() {
+  booted = true;
+  const b = document.getElementById('boot');
+  if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 700); }
+}
+
 function frame() {
   requestAnimationFrame(frame);
+  if (!booted) requestAnimationFrame(bootDone);
   const raw = clock.getDelta();
   watchPerf(raw);
   tick(Math.min(raw, 0.05), input.consume());
