@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>HAM launch posts</title>
 <!-- The Robinhood launch announcement images (1600x900), in the same look as posts.html (Jost caps, dusk field).
-     Pick a card with ?card=live, ?card=claim or ?card=money. Render: node design/posts/render.mjs --page launch live claim money -->
+     Cards: live, claim, money, rules, free, end. Render: node design/posts/render.mjs --page launch live claim money rules free end -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=block">
 <style>
@@ -74,6 +74,32 @@
   .keys { display: flex; gap: 0; margin-top: 14px; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; }
   .keys span { display: block; padding-right: 10px; opacity: .72; white-space: nowrap; overflow: hidden; }
   .keys span.bk { color: #c93f66; opacity: 1; font-weight: 600; }
+
+  /* ── rules: pay first, one payment one run, every run scores ── */
+  #rules { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #rules h1 { top: 186px; font-size: 84px; }
+  #rules ol, #free ol { position: absolute; left: 72px; top: 410px; width: 660px; list-style: none; border-top: 1px solid rgba(36,33,44,.18); counter-reset: s; }
+  #rules li, #free li { display: grid; grid-template-columns: 74px 1fr; align-items: baseline; padding: 15px 0 14px; border-bottom: 1px solid rgba(36,33,44,.12); font-size: 22px; line-height: 1.4; }
+  #rules li::before, #free li::before { counter-increment: s; content: '0' counter(s); font-size: 14px; letter-spacing: .2em; opacity: .6; font-variant-numeric: tabular-nums; }
+  #rules li b, #free li b { font-weight: 600; }
+  #rules .plate { position: absolute; right: 72px; top: 150px; width: 700px; height: 560px; border-radius: 6px; overflow: hidden;
+    background: url('../hero.jpg') center / cover no-repeat; box-shadow: 0 30px 70px rgba(60,50,80,.2), 0 6px 16px rgba(60,50,80,.1); }
+  #rules .deb { position: absolute; left: 36px; right: 36px; bottom: 36px; padding: 26px 30px; border-radius: 18px;
+    background: rgba(250,246,240,.86); backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(60,50,80,.16); }
+  #rules .deb .l { font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+  #rules .deb h2 { margin-top: 8px; font-weight: 300; font-size: 46px; line-height: 1; }
+  #rules .deb p { margin-top: 12px; font-size: 18px; opacity: .8; }
+  #rules .cap { position: absolute; right: 72px; top: 734px; width: 700px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
+
+  /* ── free: holder free runs, capped per wallet ── */
+  #free { background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); }
+  #free h1 { top: 186px; font-size: 84px; }
+  #free .pol { position: absolute; width: 330px; border-radius: 4px; box-shadow: 0 34px 70px rgba(60,50,80,.22), 0 6px 16px rgba(60,50,80,.12); }
+  #free .p1 { right: 380px; top: 170px; transform: rotate(-5deg); }
+  #free .p2 { right: 96px; top: 230px; transform: rotate(4deg); }
+  #free .cap { position: absolute; right: 96px; top: 730px; width: 620px; display: flex; justify-content: space-between;
+    font-size: 13px; letter-spacing: .24em; text-transform: uppercase; opacity: .66; }
   /* ── end: the video's last card, in the same dusk look as the live card: one line, the address ── */
   #end { background: linear-gradient(180deg, #a9c0e2 0%, #c6d4ea 55%, #dfe2ec 100%); }
   #end .shot { position: absolute; top: 0; bottom: 0; left: 640px; right: 0; background: url('../../assets/trailer-poster.jpg') -760px -200px / 2520px 1418px no-repeat;
@@ -95,7 +121,7 @@
   <h1>HAM is live.</h1>
   <p class="lede">One maze a day, the same for everyone. Reach the monolith with the best Score and <b>the top three split the pot</b>. Every run is a Score NFT you keep.</p>
   <div class="strip">
-    <div><p class="n">0.0003<small>ETH</small></p><p class="l">A run</p></div>
+    <div><p class="n">0.0006<small>ETH</small></p><p class="l">A run, paid up front</p></div>
     <div><p class="n">70%</p><p class="l">To the top three</p></div>
     <div><p class="n">00:00</p><p class="l">New maze, UTC</p></div>
     <div><p class="n">1</p><p class="l">Score NFT per run</p></div>
@@ -141,13 +167,40 @@
   <p class="foot"><b>ham3d.fun/backers</b> &nbsp;·&nbsp; Backers' share until June 4, 2027</p>
 </section>
 
+<section class="card" id="rules">
+  <div class="mark"><b>HAM</b><span>HOW A RUN WORKS</span></div>
+  <h1>Pay, then play.<br>Every run counts.</h1>
+  <ol>
+    <li><span><b>0.0006 ETH</b> goes into today&rsquo;s pot <b>before</b> the maze starts</span></li>
+    <li><span>One payment is <b>one run</b>. No do-overs on a bad one</span></li>
+    <li><span>Die or press <b>End run, keep my score</b>: sentries and ground gained still score</span></li>
+  </ol>
+  <div class="plate"><div class="deb"><p class="l">Run ended</p><h2>738 points</h2><p>Ground gained 738 &middot; Sentries 0 &middot; No finish bonus</p></div></div>
+  <div class="cap"><span>Signed by the referee</span><span>Minted as a Score NFT</span></div>
+  <p class="foot"><b>ham3d.fun</b> &nbsp;&middot;&nbsp; Practise free, no wallet</p>
+</section>
+
+<section class="card" id="free">
+  <div class="mark"><b>HAM</b><span>JORDY IN HAM HOLDERS</span></div>
+  <h1>Free runs<br>for holders.</h1>
+  <ol>
+    <li><span><b>1 free run a week</b> with any Jordy in HAM polaroid</span></li>
+    <li><span><b>1 more a day</b> with a Home key polaroid or a backer pass</span></li>
+    <li><span>Per wallet, however many you hold: <b>8 a week at most</b></span></li>
+  </ol>
+  <img class="pol p1" src="../pfp/framed/0012.png" alt="">
+  <img class="pol p2" src="../pfp/framed/0003.png" alt="">
+  <div class="cap"><span>Jordy in HAM &middot; Ethereum</span><span>Free runs on Robinhood Chain</span></div>
+  <p class="foot"><b>ham3d.fun</b> &nbsp;&middot;&nbsp; opensea.io/collection/jordy-in-ham</p>
+</section>
+
 <section class="card" id="end">
   <div class="shot"></div>
   <div class="mark"><b>HAM</b><span>HOME&rsquo;S A MAZE</span></div>
   <p class="status"><i></i>Live now on Robinhood Chain</p>
   <h1>Find your<br>way home.</h1>
   <p class="url">ham3d.fun</p>
-  <p class="sub">0.0003 ETH a run &nbsp;&middot;&nbsp; practise free</p>
+  <p class="sub">0.0006 ETH a run &nbsp;&middot;&nbsp; practise free</p>
 </section>
 
 <script>
