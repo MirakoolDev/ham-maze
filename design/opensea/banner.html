@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>ham3d.fun Results banner</title>
-<!-- OpenSea banner for the ham3d.fun Results collection (2500x1042, 12:5). Real Score art from design/nft/ham-art.js.
+<!-- OpenSea banner for the ham3d.fun Results collection, at any size (render.mjs WxH).  Real Score art from design/nft/ham-art.js.
      Everything that matters sits in the middle band (y 190-850) so OpenSea's wide crop keeps it.
      Render: node design/opensea/render.mjs -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=block">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 2500px; height: 1042px; overflow: hidden; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; }
+  .stage { position: absolute; left: 0; top: 0; width: 2500px; height: 1042px; transform-origin: 0 0; }
   body { font-family: Jost, 'Century Gothic', Futura, sans-serif; color: #24212c;
     background: linear-gradient(180deg, #dfe3ef 0%, #ece4da 55%, #efd9c8 100%); position: relative; }
   .txt { position: absolute; left: 150px; top: 240px; width: 820px; }
@@ -27,6 +28,7 @@
 </style>
 </head>
 <body>
+<div class="stage" id="stage">
   <div class="txt">
     <p class="k">HAM &middot; Robinhood Chain</p>
     <h1>ham3d.fun<br>Results</h1>
@@ -34,8 +36,15 @@
   </div>
   <p class="foot">One maze a day <span>&nbsp;&middot;&nbsp; ham3d.fun</span></p>
   <div class="row" id="row"></div>
+</div>
 <script src="../nft/ham-art.js"></script>
 <script>
+  // Any banner size: scale the 2500x1042 design so its content band (x 100-2420, y 170-870) fits, centred.
+  (() => {
+    const q = new URLSearchParams(location.search), W = +q.get('w') || innerWidth, H = +q.get('h') || innerHeight, bw = 2320, bh = 700, sc = Math.min(W / bw, H / bh) * 0.94;
+    const st = document.getElementById('stage');
+    st.style.transform = `translate(${W / 2 - 1260 * sc}px, ${H / 2 - 520 * sc}px) scale(${sc})`;
+  })();
   const A = window.HAMArt;
   // four recent days, each in a different room, two found and two lost
   const shapes = [
