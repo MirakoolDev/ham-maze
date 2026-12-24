@@ -486,7 +486,9 @@ kbd { font: 500 11px/1 var(--f-label); color: #5b5866; background: #fff; border:
 .lb-sw:hover:not([aria-disabled="true"]) { transform: translateY(-2px); }
 .lb-sw[aria-pressed="true"]::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--lb-ink); }
 .lb-sw[aria-disabled="true"] { cursor: default; filter: saturate(.4); opacity: .55; }
-.lb-lk, .lb-star { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.lb-lk, .lb-star { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border-radius: 50%; display: grid; place-items: center; color: #fff; z-index: 1; }
+/* picked: the badge sits on the ring instead of being crossed by it, outlined in the ring's colour */
+.lb-sw[aria-pressed="true"] :is(.lb-lk, .lb-star) { right: -9px; bottom: -9px; box-shadow: 0 0 0 2px var(--lb-ink); }
 .lb-lk { background: #1d1b27; } .lb-lk svg { width: 9px; height: 9px; }
 .lb-star { background: var(--lb-cta); font-size: 9px; }
 .lb-enter { appearance: none; border: 0; cursor: pointer; width: 100%; height: 60px; border-radius: 999px; color: #fff !important;
