@@ -1,8 +1,9 @@
 // HAM's assets live on Ethereum, the game on Robinhood Chain. This reads what a wallet holds on Ethereum and
 // turns it into the perks the referee signs into a run (HamRobinhood never reads Ethereum itself):
-//   pass     - a pass with a free run still unused, as HamRobinhood's key, or 0n (a paid run). A PFP gives one free
-//              run a week (weeks start every 7th game day); a Home key PFP (Perk with dailyRun) and the backer pass
-//              one a day. HamRobinhood only records the day a pass was used, so the week rule is kept here.
+//   pass     - a pass with a free run still unused, as HamRobinhood's key, or 0n (a paid run). A wallet gets at most
+//              one daily free run a day (a Home key PFP, Perk with dailyRun, or the backer pass) and one weekly free
+//              run a game week (any other PFP; weeks start every 7th game day), however many it holds.
+//              HamRobinhood only records the day a pass was used, so the week rule and the wallet cap are kept here.
 //   boostBps - the point boost, from the best Perk among the wallet's PFPs (capped at 5000)
 //   skins, guns - what the wallet's PFPs unlock in the game (cosmetic; not signed)
 // What each PFP trait slot and value means is design/pfp/traits.json, the same list the art is made from.
@@ -68,7 +69,12 @@ export async function holdings(player, provider = eth()) {
 /** The period a pass's free run belongs to: the day for daily passes, the game week (from every 7th day) for the rest. */
 export const passPeriod = (day, daily) => (daily ? `d${day}` : `w${BigInt(day) - (BigInt(day) % 7n)}`);
 
-export async function perksFor(player, game, day, provider, skip = null) {
+// A wallet's cap, whatever it holds: one daily free run a day (a Home key or the backer pass) and one weekly free
+// run a week (any other polaroid). Kept by the referee (Redis), since the contract only counts per pass.
+export const FREE_TTL = 8 * 86400; // longer than a game week, so a weekly claim outlives its week
+export const walletFreeKey = (contract, day, daily, player) => `ham:wfree:${contract}:${passPeriod(day, daily)}:${String(player).toLowerCase()}`;
+
+export async function perksFor(player, game, day, provider, skip = null, capped = null) {
   const p = getAddress(player);
   const h = await holdings(p, provider);
   let boostBps = h.backer ? BACKER_BOOST_BPS : 0;
@@ -83,7 +89,8 @@ export async function perksFor(player, game, day, provider, skip = null) {
   ];
   const today = BigInt(day), weekStart = today - (today % 7n);
   let pass = 0n, passDaily = false;
-  for (const c of candidates.slice(0, 25)) {
+  const full = capped ? { true: await capped(true), false: await capped(false) } : { true: false, false: false };
+  for (const c of candidates.filter((c) => !full[c.daily]).slice(0, 25)) {
     const days = c.daily ? [today] : Array.from({ length: Number(today - weekStart) + 1 }, (_, i) => weekStart + BigInt(i));
     const used = await Promise.all(days.map((d) => game.freeRunUsed(d, c.key)));
     if (used.some(Boolean)) continue;
@@ -114,7 +121,8 @@ export default async function handler(req, res) {
     const { get } = await import('./run-counter.js');
     // pay-first: a pass spent on a run that started (not recorded yet) isn't free any more
     const skip = async (key, daily) => { try { return (await get(`ham:free:${contract}:${passPeriod(day, daily)}:${key}`)) !== null; } catch { return false; } };
-    const out = await perksFor(player, game, day, undefined, skip);
+    const capped = async (daily) => { try { return (await get(walletFreeKey(contract, day, daily, player))) !== null; } catch { return false; } };
+    const out = await perksFor(player, game, day, undefined, skip, capped);
     res.status(200).json({ ...out, pass: out.pass.toString() });
   } catch (e) {
     res.status(500).json({ error: e.shortMessage || e.message || 'Perks error' });

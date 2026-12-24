@@ -70,3 +70,4 @@ async function kv(cmd) {
 export const claim = async (key, value, ttl = TTL) => (await kv(['SET', key, String(value), 'NX', 'EX', String(ttl)])) === 'OK';
 export const put = (key, value, ttl = TTL) => kv(['SET', key, String(value), 'EX', String(ttl)]);
 export const get = (key) => kv(['GET', key]);
+export const del = (key) => kv(['DEL', key]);

@@ -221,7 +221,9 @@ export function createLobby({ seed, crates, sentries, rollers }) {
     const daily = revealed.some((p) => p.daily);
     const bits = [];
     if (best.boostBps) bits.push(`<b>+${best.boostBps / 100}% points</b> on every run`);
-    if (revealed.length) bits.push(daily ? 'a <b>free run every day</b> (Home key)' : 'a <b>free run every week</b>');
+    const weekly = revealed.some((p) => !p.daily);
+    if (daily) bits.push('a <b>free run every day</b> (Home key)');
+    if (weekly) bits.push(daily ? 'one more <b>free run every week</b>' : 'a <b>free run every week</b>');
     $('perk').hidden = !bits.length;
     $('perk').innerHTML = bits.length ? `Your polaroids give ${bits.join(' and ')}.` : '';
     paintGuns();

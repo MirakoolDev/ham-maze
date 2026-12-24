@@ -11,8 +11,8 @@ import { CHAINS, FIELDS } from '../src/config.js';
 import { dailySeed } from '../src/maze.js';
 import { dayMaze, shortestMetres, scoreRun, implausible, stepsToGoal, scorePartial, implausiblePartial } from '../src/score.js';
 import { blinkSkipMetres } from '../src/crates.js';
-import { nextAttempt, CounterUnavailable, claim, put, get } from './run-counter.js';
-import { perksFor, passPeriod } from './perks.js';
+import { nextAttempt, CounterUnavailable, claim, put, get, del } from './run-counter.js';
+import { perksFor, passPeriod, walletFreeKey, FREE_TTL } from './perks.js';
 
 const ABI = [
   'function configFor(uint256) view returns (tuple(uint8,uint8,uint8,uint8,uint8,uint8,uint8,uint8))',
@@ -105,12 +105,16 @@ async function startRun({ chain, c, p, tx, free }, k, wallet) {
   const day = Number(today), contract = (await k.getAddress()).toLowerCase();
   let pass = 0n, id;
   if (free) {
-    const perks = await perksFor(p, k, today, undefined, async (key, daily) => (await get(`ham:free:${contract}:${passPeriod(today, daily)}:${key}`)) !== null);
-    if (perks.pass === 0n) return fail(409, 'No free run left today: pay to play');
+    const perks = await perksFor(p, k, today, undefined, async (key, daily) => (await get(`ham:free:${contract}:${passPeriod(today, daily)}:${key}`)) !== null,
+      async (daily) => (await get(walletFreeKey(contract, today, daily, p))) !== null);
+    if (perks.pass === 0n) return fail(409, 'No free run left: pay to play');
     pass = perks.pass;
     const daily = perks.passDaily;
     id = `f:${day}:${pass.toString(36)}`;
-    if (!(await claim(`ham:free:${contract}:${passPeriod(today, daily)}:${pass}`, p))) return fail(409, 'That free run was just used: try again');
+    // the wallet's cap first (one daily, one weekly), then the pass itself
+    const wkey = walletFreeKey(contract, today, daily, p);
+    if (!(await claim(wkey, pass.toString(), FREE_TTL))) return fail(409, 'That free run was just used: try again');
+    if (!(await claim(`ham:free:${contract}:${passPeriod(today, daily)}:${pass}`, p, FREE_TTL))) { await del(wkey); return fail(409, 'That free run was just used: try again'); }
   } else {
     if (!/^0x[0-9a-fA-F]{64}$/.test(tx || '')) return fail(400, 'Missing payment');
     const rc = await k.runner.provider.getTransactionReceipt(tx);

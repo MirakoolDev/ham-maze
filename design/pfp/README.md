@@ -26,7 +26,7 @@ The order of the 8 traits is fixed by the contract:
 | 6 | Glow | rim lights (collections) + eye material | looks only |
 | 7 | Perk | the polaroid card and stamp, drawn after the render by `frame.py` | point boost |
 
-Every PFP also gives one free run a day. Her pose and the camera never change, so anything fitted to her once fits
+Holding PFPs gives free runs per wallet, not per PFP: 1 a week with any PFP, plus 1 a day with a Home key (the Perk slot). Her pose and the camera never change, so anything fitted to her once fits
 all 1,024. Assets to swap between us (stickers, stamps, models) go in `design/pfp/assets/`.
 
 **Stickers and stamps** (`assets/face-*.png`, `assets/perk-*.png`, transparent, 2x) come from `node design/pfp/stickers.mjs`.
